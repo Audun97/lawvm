@@ -2937,7 +2937,16 @@ def test_no_verify_partition_corpus_membership_is_pinned() -> None:
     # heading refusal, rows unmoved.
     # 1,479/1,011/468 -> 1,460/1,011/449 at W-65: 19 rows close on five laws,
     # none opens, the ceiling is untouched.
-    assert report["divergence_totals"] == {"total": 1460, "ceiling": 1011, "unexplained": 449}
+    # 1,460/1,011/449 -> 1,466/1,011/455 at W-115, and it is a COST, recorded
+    # as one: six rows open on eierseksjonsloven (``2017-06-16-65``, 2 -> 8) and
+    # none closes. ``no/lovtid/2019-04-10-13`` writes "§ 38 første, nytt andre
+    # og tredje ledd skal lyde:" and then "Noverande andre ledd blir nytt
+    # fjerde ledd, og noverande tredje ledd blir nytt femte ledd." The relabel
+    # lowers nothing, so the lead used to overwrite the two ledd the act keeps
+    # (the consolidation prints them as fjerde and femte). The guard withdraws
+    # the lead: § 38 holds its pre-amendment text, three ledd read against the
+    # new ones. Lowering the relabel closes all of them (ledger item 118).
+    assert report["divergence_totals"] == {"total": 1466, "ceiling": 1011, "unexplained": 455}
     # 3 -> 2 at W-34: no/lov/2001-01-05-1 gains 4 bound ops from
     # no/lovtid/2015-06-19-65 item 178, so its indexed history is no longer
     # sparse. Its 83 divergences do not move; only the bucket does.
@@ -3177,7 +3186,8 @@ def test_no_verify_partition_corpus_membership_is_pinned() -> None:
         # ceiling pin names.
         # 64 -> 63 at W-68: the three laws the inventory's would-be ceiling
         # pin names (one in, two out of ``fully_replayable``).
-        "would_be_candidates": 63,
+        # 63 -> 62 at W-115: ``no/lov/2013-04-26-16``, named at the same pin.
+        "would_be_candidates": 62,
         "substantive_unexplained": 13,
     }
 

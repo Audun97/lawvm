@@ -17,6 +17,7 @@ from lawvm.core.semantic_types import IRNodeKind, StructuralAction
 from lawvm.norway.grafter import (
     NO_ADDRESS_PATH_PROVENANCE_TAG,
     NO_PARSE_ADDRESS_PATH_NOT_LOWERED,
+    NO_PARSE_LEAD_WITHDRAWN_RELABEL_UNLOWERED,
     NO_REPLAY_ADDRESS_PATH_INSERT_OCCUPIED_TARGET_REFUSED,
     NO_REPLAY_ADDRESS_PATH_TARGET_REFUSED,
     _no_address_path_detail,
@@ -286,6 +287,8 @@ def test_no_w65_lead_is_withdrawn_when_the_relabel_after_its_payload_did_not_low
     skal lyde:" then "Nåværende andre, tredje og fjerde ledd blir nye femte,
     sjette og syvende ledd." The relabel refuses, and lowered alone the first
     half wrote the new text over three ledd the consolidation still prints.
+    Since W-115 the walk's relabel guard withdraws it, for every production;
+    ``tests/test_norway_relabel_guard.py`` pins that guard.
     """
     ops, adjudications = _lower(
         """
@@ -297,12 +300,14 @@ def test_no_w65_lead_is_withdrawn_when_the_relabel_after_its_payload_did_not_low
         """
     )
     assert ops == []
-    withdrawn = [a for a in adjudications if a.kind == NO_PARSE_ADDRESS_PATH_NOT_LOWERED]
+    assert not [a for a in adjudications if a.kind == NO_PARSE_ADDRESS_PATH_NOT_LOWERED]
+    withdrawn = [a for a in adjudications if a.kind == NO_PARSE_LEAD_WITHDRAWN_RELABEL_UNLOWERED]
     assert len(withdrawn) == 1
     detail = withdrawn[0].detail or {}
-    assert detail["refusal"] == "relabel_follows_unlowered"
+    assert detail["refusal"] == "relabel_unlowered"
     assert detail["source_excerpt"] == "§ 43 a første til tredje ledd skal lyde:"
-    assert detail["follower"].startswith("Nåværende andre og tredje ledd blir")
+    assert detail["relabel"].startswith("Nåværende andre og tredje ledd blir")
+    assert list(detail["moved"]) == ["subsection:2", "subsection:3"]
     assert list(detail["withdrawn_targets"]) == [
         "section:43a/subsection:1",
         "section:43a/subsection:2",
@@ -339,7 +344,7 @@ def test_no_w65_lead_stands_when_the_relabel_lowers_or_the_follower_is_no_relabe
         ("replace", (("section", "20a"), ("subsection", "3"))),
         ("repeal", (("section", "21a"), ("subsection", "2"))),
     ]
-    assert not [a for a in adjudications if a.kind == NO_PARSE_ADDRESS_PATH_NOT_LOWERED]
+    assert not [a for a in adjudications if a.kind == NO_PARSE_LEAD_WITHDRAWN_RELABEL_UNLOWERED]
 
 
 def test_no_w65_repeal_then_shift_read_that_names_nothing_is_refused_not_dropped() -> None:

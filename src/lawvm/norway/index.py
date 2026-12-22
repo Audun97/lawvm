@@ -20,6 +20,7 @@ from lawvm.norway.commencement_instruments import (
     parse_no_commencement_instrument,
 )
 from lawvm.norway.grafter import (
+    NO_PARSE_LEAD_WITHDRAWN_RELABEL_UNLOWERED,
     NOBeriktigetReannouncement,
     NOResanctioningNote,
     iter_no_document_change_ops,
@@ -947,6 +948,17 @@ def build_no_amendment_index(data_dir: Optional[Path] = None) -> NOAmendmentInde
                     )
                 ),
                 law_op_addresses=law_op_addresses,
+                withheld_law_ids=tuple(
+                    sorted(
+                        {
+                            str((adjudication.detail or {}).get("base_id") or "")
+                            for adjudication in parser_adjudications
+                            if adjudication.kind == NO_PARSE_LEAD_WITHDRAWN_RELABEL_UNLOWERED
+                        }
+                        - set(base_ids)
+                        - {""}
+                    )
+                ),
             )
         # W-84. A swapped entry points ``archive``/``member_name`` at the rectified
         # document, which is what makes replay load the corrected bytes: replay

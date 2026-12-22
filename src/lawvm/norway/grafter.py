@@ -13,6 +13,7 @@ to normalize Lovdata structure into IR trees and LegalOperation objects.
 
 from __future__ import annotations
 
+import bisect
 import contextvars
 import copy
 import re
@@ -1828,8 +1829,10 @@ NO_ADDRESS_PATH_PROVENANCE_TAG = "no_address_path"
 #: (REPLACE on an absent node -- the shipped missing-target recoveries would
 #: insert it, and this lane does not take them), ``ambiguous`` (a step matches
 #: more than one node), ``item_host_not_unique`` (a ledd-less item address in a
-#: section with several ledd) or ``resolver_disagrees`` (the first-match resolver
-#: landed somewhere the strict walk did not). Nothing is written.
+#: section with several ledd), ``resolver_disagrees`` (the first-match resolver
+#: landed somewhere the strict walk did not) or ``parent_unresolved`` (an INSERT
+#: into a provision the tree does not have, which the shipped parent walk would
+#: build an empty container for; W-115). Nothing is written.
 NO_REPLAY_ADDRESS_PATH_TARGET_REFUSED = "no_replay_address_path_target_refused"
 #: Blocking, apply plane. An address-path INSERT ("nytt tredje ledd skal lyde")
 #: whose label is still occupied when it runs. W-66/W-77's reading: the vacate
@@ -6117,6 +6120,19 @@ def _no_lead_address_path(lead: str) -> Optional[_NOAddressPathRead]:
     if position < len(tokens) and _no_address_path_letter(tokens[position]) == tokens[position]:
         section += tokens[position]
         position += 1
+    steps = _no_address_path_steps(tokens, position)
+    if steps is None or (verb == "replace" and not steps):
+        return None
+    return _NOAddressPathRead(section=_normalize_no_section_label(section), steps=steps, verb=verb)
+
+
+def _no_address_path_steps(tokens: Sequence[str], position: int) -> Optional[tuple[_NOAddressPathStep, ...]]:
+    """The ``<step>*`` of an address path, from ``position`` to the end of ``tokens``.
+
+    ``None`` when a token in that span belongs to no step. Shared by the lead
+    reader above and by the relabel-sentence reader (W-115), so both read one
+    step grammar.
+    """
     steps: list[_NOAddressPathStep] = []
     while position < len(tokens):
         probe = position
@@ -6179,31 +6195,472 @@ def _no_lead_address_path(lead: str) -> Optional[_NOAddressPathRead]:
             if position < len(tokens) and tokens[position].lower() not in {",", "og"}:
                 return None
         steps.append(_NOAddressPathStep(kind, tuple(labels), tuple(flags)))
-    if verb == "replace" and not steps:
-        return None
-    return _NOAddressPathRead(section=_normalize_no_section_label(section), steps=tuple(steps), verb=verb)
+    return tuple(steps)
 
 
-def _no_address_path_relabel_follows(follower: str) -> bool:
-    """Is the lead after the payload the OTHER half of a two-part instruction?
+# W-115. The relabel sentence: ``<address> blir <address>``.
+#
+# "§ 7 annet ledd skal lyde:" followed by "Nåværende annet ledd blir nytt tredje
+# ledd." is one instruction in two leads: the standing ledd moves out of the way
+# and the new text takes its label. When the second lead lowers, its RENUMBER
+# vacates the label and ``_promote_no_replace_with_following_renumber_insert``
+# turns the write into an INSERT. When it does not, the write lands alone on the
+# provision the sentence says stays in force: a REPLACE overwrites it, and an
+# INSERT onto the occupied label is recovered by replacing the occupant. W-65
+# found this on its own leads (``no/lovtid/2016-12-16-93``, finnmarksloven § 43)
+# and guarded them with a ``blir`` substring; this reader replaces that test for
+# every production of the walk.
+#
+#   sentence    := clause ("." clause | [","] "og" clause)*
+#   clause      := source "blir" ["til"] destination [("og" | "som") "skal" "lyde"]
+#   source      := [currency] ("§" label-list | "kapittel" label-list)? step* ["i" "§" label]
+#
+# The SOURCE side is read to its end with the step grammar of the address-path
+# lead, because it says which standing provisions move. Of the destination the
+# reader asks only that it starts an address. A clause that ends "og skal lyde"
+# replaces the text it moves, so nothing of it is left for a write to destroy.
+# A repeal clause ahead of the move ("§ 7 første ledd annet punktum oppheves.
+# Nåværende tredje punktum blir annet punktum.") says which provision the move
+# is in. The reader lowers nothing: the walk's post-pass uses it to withdraw a
+# lead, never to mint an op.
+#
+# Census at the W-115 base pin (`934e5f15`): 3,839 leads hold ``blir``; see
+# ledger item 115 for what the reader reads of them and what the guard withdraws.
+_NO_RELABEL_CURRENCY = frozenset(_NO_CURRENCY_QUALIFIER_ALTERNATION.split("|")) | frozenset(
+    {"nåværande", "noværande", "tidligere", "tidlegare"}
+)
+_NO_RELABEL_ARTICLES = frozenset({"det", "den", "de", "dei"})
+_NO_RELABEL_CHAPTER_WORDS = frozenset({"kapittel", "kapitel", "kapitlet", "kapittlet", "kapitler", "kapitla", "kap."})
+_NO_RELABEL_DESTINATION_FILLERS = frozenset({"til", "henholdsvis", "høvesvis", "hhv.", "hhv"})
+_NO_RELABEL_STOP_ABBREVIATIONS = frozenset(_SENTENCE_ABBREVIATIONS | {"hhv.", "kap.", "m.v."})
+_NO_RELABEL_SECTIONLESS_KINDS = frozenset({"section", "chapter"})
 
-    "§ 43 første til fjerde ledd skal lyde:" followed by "Nåværende andre, tredje
-    og fjerde ledd blir nye femte, sjette og syvende ledd." states an end state:
-    the standing ledd move out of the way and the new text takes their labels.
-    Lowered alone, the first half overwrites three ledd that are still in force
-    (measured on ``no/lovtid/2016-12-16-93``, finnmarksloven § 43, where the
-    relabel refused and the replacement had already landed). A prefilter only:
-    it can withhold an op, never mint one.
+#: Blocking, parse plane. A lead whose write (``skal lyde``) lands on a label
+#: that a relabel sentence of the same act says is moved, while that sentence
+#: lowered no RENUMBER from the label. ``refusal`` is ``relabel_unlowered`` (the
+#: sentence was read; ``moved`` names the standing labels) or ``relabel_unread``
+#: (the next lead says something becomes a provision and no reader read which).
+#: The whole lead is withdrawn; nothing of it was lowered.
+NO_PARSE_LEAD_WITHDRAWN_RELABEL_UNLOWERED = "no_parse_lead_withdrawn_relabel_unlowered"
+
+
+@dataclass(frozen=True, slots=True)
+class _NORelabelMove:
+    """One clause of a relabel sentence: the standing provisions it says move."""
+
+    kind: str
+    labels: tuple[str, ...]
+    #: ``""`` when neither the clause nor an earlier clause of its lead names one.
+    section: str = ""
+    #: The steps the clause names between the section and the moved level.
+    containers: tuple[tuple[str, str], ...] = ()
+    rewritten: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class _NORelabelSentence:
+    moves: tuple[_NORelabelMove, ...]
+    #: Clauses that say something becomes a provision and whose source was not read.
+    unread: tuple[str, ...]
+    #: Every section label the lead spells, read off its surface.
+    named_sections: frozenset[str]
+
+
+def _no_relabel_clauses(lead: str) -> list[list[str]]:
+    """The lead ahead of its colon, cut into clauses at sentence stops and at a joining ``og``."""
+    tokens = _normalize_space(lead).partition(":")[0].replace(",", " , ").split()
+    clauses: list[list[str]] = []
+    current: list[str] = []
+    for index, token in enumerate(tokens):
+        lowered = token.lower()
+        following = tokens[index + 1].lower() if index + 1 < len(tokens) else ""
+        if lowered == "og" and current:
+            # "…, og nåværende tredje ledd blir …" is a second clause; "…, og
+            # skal lyde" is the tail of this one.
+            after_comma = current[-1] == ","
+            if (after_comma and following != "skal") or following in _NO_RELABEL_CURRENCY:
+                if after_comma:
+                    current.pop()
+                clauses.append(current)
+                current = []
+                continue
+        # "nr. 3." ends a sentence; "17. juni" and a leading "4." do not.
+        if (
+            token.endswith(".")
+            and lowered not in _NO_RELABEL_STOP_ABBREVIATIONS
+            and not (token[:-1].isdigit() and (index == 0 or following.strip(".,") in _NORWEGIAN_MONTHS))
+        ):
+            if token[:-1]:
+                current.append(token[:-1])
+            clauses.append(current)
+            current = []
+            continue
+        current.append(token)
+    clauses.append(current)
+    return [clause for clause in clauses if clause]
+
+
+def _no_relabel_section_labels(words: Sequence[str], position: int) -> Optional[tuple[tuple[str, ...], int]]:
+    """``§ 73 a`` / ``§§ 12 og 13`` / ``§ 12-8 og § 12-9`` / ``§§ 24 til 26`` from ``position``."""
+    labels: list[str] = []
+
+    def read_label(at: int, sign_required: bool) -> Optional[tuple[str, int]]:
+        if at < len(words) and words[at].startswith("§"):
+            label = words[at].lstrip("§")
+            at += 1
+            if not label and at < len(words):
+                label = words[at]
+                at += 1
+        elif not sign_required and at < len(words):
+            label = words[at]
+            at += 1
+        else:
+            return None
+        if not _no_address_path_is_section_label(label):
+            return None
+        # "§ 73 a", "§ 54 A": the letter suffix written with a space.
+        if at < len(words) and _no_address_path_letter(words[at].lower()) == words[at].lower():
+            label += words[at]
+            at += 1
+        return _normalize_no_section_label(label), at
+
+    while True:
+        read = read_label(position, not labels)
+        if read is None:
+            return None
+        label, position = read
+        if position < len(words) and words[position].lower() == "til":
+            high = read_label(position + 1, False)
+            expanded = _expand_no_section_range_labels(label, high[0]) if high is not None else None
+            if expanded is None or high is None:
+                return None
+            labels.extend(expanded)
+            position = high[1]
+        else:
+            labels.append(label)
+        separated = position < len(words) and words[position].lower() in {",", "og"}
+        if separated and position + 1 < len(words) and (
+            words[position + 1].startswith("§") or _no_address_path_is_section_label(words[position + 1])
+        ):
+            position += 1
+            continue
+        return tuple(labels), position
+
+
+def _no_relabel_chapter_labels(words: Sequence[str], position: int) -> Optional[tuple[tuple[str, ...], int]]:
+    """``kapittel 9`` / ``kapittel II a`` / ``kapittel 19 og 20`` from the label at ``position``."""
+    labels: list[str] = []
+    while True:
+        token = words[position] if position < len(words) else ""
+        if not token.isalnum() or not (token[0].isdigit() or set(token) <= set("IVXLC")):
+            return None
+        position += 1
+        if position < len(words) and _no_address_path_letter(words[position]) == words[position]:
+            token += words[position]
+            position += 1
+        labels.append(_normalize_no_chapter_label(token))
+        if position < len(words) and words[position].lower() == "til":
+            return None
+        if position + 1 < len(words) and words[position].lower() == "og" and words[position + 1][:1].isalnum():
+            if words[position + 1].lower() in _NO_RELABEL_CHAPTER_WORDS:
+                position += 1
+            position += 1
+            continue
+        return tuple(labels), position
+
+
+def _no_relabel_source(tokens: Sequence[str]) -> Optional[tuple[_NORelabelMove, ...]]:
+    """What a clause's source side names, as moves not yet placed in their lead.
+
+    ``None`` unless the side is read to its end. Two moves only for a chapter
+    named with its sections ("kapittel II a, §§ 9 c, 9 d og 9 e").
     """
-    # Only the lead sentence counts: an inline payload after the colon is
-    # statute prose ("§ 20 nr. 2 og 3 skal lyde: Blir hun på ny enke …"). A
-    # ``blir`` whose sentence goes on to a repeal verb is the nynorsk repeal
-    # ("blir § 14 siste ledd oppheva"), not a relabel.
-    tokens = _normalize_space(follower).lower().partition(":")[0].split()
-    return any(
-        token == "blir" and not any(later.startswith("opphev") for later in tokens[at + 1 :])
-        for at, token in enumerate(tokens)
+    words: list[str] = []
+    for index, token in enumerate(tokens):
+        lowered = token.lower()
+        following = tokens[index + 1].lower() if index + 1 < len(tokens) else ""
+        if lowered in _NO_RELABEL_CURRENCY or (lowered in _NO_RELABEL_ARTICLES and following in _NO_RELABEL_CURRENCY):
+            continue
+        if lowered in _NO_ADDRESS_PATH_NEWNESS:
+            # A source is standing text; a newness marker makes it something else.
+            return None
+        if words and words[-1].lower() == "til" and lowered in _NO_ADDRESS_PATH_LETTER_WORDS | _NO_ADDRESS_PATH_NUMBER_WORDS:
+            # "nr. 5 til nr. 7": the level word respelled at the far end of a range.
+            continue
+        words.append(token)
+    if words and words[-1] == ",":
+        # "Nåværende nr. 8 til 11, blir nye nr. 9 til 12."
+        words.pop()
+    position = 0
+    chapters: tuple[str, ...] = ()
+    if words and words[0].lower() in _NO_RELABEL_CHAPTER_WORDS:
+        chapter_read = _no_relabel_chapter_labels(words, 1)
+        if chapter_read is None:
+            return None
+        chapters, position = chapter_read
+        if position >= len(words):
+            return (_NORelabelMove("chapter", chapters),)
+        if words[position].lower() not in {",", "med", "og"}:
+            return None
+        position += 1
+    sections: tuple[str, ...] = ()
+    if position < len(words) and words[position].startswith("§"):
+        section_read = _no_relabel_section_labels(words, position)
+        if section_read is None:
+            return None
+        sections, position = section_read
+    end = len(words)
+    if not sections and not chapters:
+        # "første ledd i § 24": the section after the steps.
+        for size in (4, 3):
+            tail = words[end - size :] if end - size >= position else []
+            trailing = _no_relabel_section_labels(tail, 1) if tail and tail[0].lower() == "i" else None
+            if trailing is not None and len(trailing[0]) == 1 and trailing[1] == size:
+                sections, end = trailing[0], end - size
+                break
+    steps = _no_address_path_steps(words[:end], position)
+    if steps is None:
+        return None
+    if chapters:
+        if steps or not sections:
+            return None
+        return (_NORelabelMove("chapter", chapters), _NORelabelMove("section", sections))
+    if not steps:
+        return (_NORelabelMove("section", sections),) if sections else None
+    if len(sections) > 1 or any(len(step.labels) != 1 for step in steps[:-1]):
+        return None
+    if any(step.kind not in _NO_ADDRESS_PATH_LOWERABLE_KINDS or "last" in step.labels for step in steps):
+        return None
+    return (
+        _NORelabelMove(
+            kind=steps[-1].kind,
+            labels=steps[-1].labels,
+            section=sections[0] if sections else "",
+            containers=tuple((step.kind, step.labels[0]) for step in steps[:-1]),
+        ),
     )
+
+
+def _no_relabel_destination_starts_address(tokens: Sequence[str], source_kind: str) -> bool:
+    position = 0
+    skipped = _NO_RELABEL_DESTINATION_FILLERS | _NO_ADDRESS_PATH_NEWNESS | _NO_RELABEL_CURRENCY
+    while position < len(tokens) and tokens[position].lower() in skipped:
+        position += 1
+    if position >= len(tokens):
+        return False
+    word = tokens[position].lower()
+    if word.startswith("§") or word in {"siste", "eneste"} or word in _NO_ADDRESS_PATH_ORDINALS:
+        return True
+    if word in _NO_ADDRESS_PATH_LETTER_WORDS | _NO_ADDRESS_PATH_NUMBER_WORDS | _NO_RELABEL_CHAPTER_WORDS:
+        return True
+    # "Nåværende bokstav c, d og e blir d, e og f."
+    return source_kind == "item" and (
+        _no_address_path_letter(word) is not None or _no_address_path_number(word) is not None
+    )
+
+
+def _no_relabel_sentence(lead: str) -> _NORelabelSentence:
+    """What a lead says moves: ``Nåværende annet ledd blir nytt tredje ledd.`` → subsection ``2``."""
+    moves: list[_NORelabelMove] = []
+    unread: list[str] = []
+    carried_section = ""
+    carried_kind = ""
+    carried_containers: tuple[tuple[str, str], ...] = ()
+    for clause in _no_relabel_clauses(lead):
+        lowered = [token.lower() for token in clause]
+        verb_at = lowered.index("blir") if "blir" in lowered else -1
+        if verb_at < 0 or any(token.startswith("opphev") for token in lowered[verb_at + 1 :]):
+            # A repeal clause is no move, and it says where the next clause is.
+            repealed = _no_lead_address_path(" ".join(clause))
+            if repealed is not None and repealed.verb == "repeal" and repealed.steps:
+                above = repealed.steps[:-1]
+                carried_section = repealed.section
+                carried_kind = repealed.steps[-1].kind
+                carried_containers = (
+                    tuple((step.kind, step.labels[0]) for step in above)
+                    if all(len(step.labels) == 1 for step in above)
+                    else ()
+                )
+            continue
+        destination = clause[verb_at + 1 :]
+        tail = [token.lower() for token in destination[-3:]]
+        rewritten = len(tail) == 3 and tail[0] in {"og", "som"} and tail[1] == "skal" and tail[2] in {"lyde", "lyda"}
+        source = _no_relabel_source(clause[:verb_at])
+        if source is None:
+            if _no_relabel_destination_starts_address(destination, ""):
+                unread.append(" ".join(clause))
+            continue
+        if not _no_relabel_destination_starts_address(destination, source[0].kind):
+            continue
+        for move in source:
+            section, containers = move.section, move.containers
+            if move.kind not in _NO_RELABEL_SECTIONLESS_KINDS:
+                if not section and carried_section:
+                    section = carried_section
+                    if not containers and carried_kind == move.kind:
+                        containers = carried_containers
+                if section:
+                    carried_section, carried_kind, carried_containers = section, move.kind, containers
+            moves.append(dc_replace(move, section=section, containers=containers, rewritten=rewritten))
+    return _NORelabelSentence(
+        moves=tuple(moves),
+        unread=tuple(unread),
+        named_sections=frozenset(
+            _normalize_no_section_label(raw)
+            # lawvm-regex: owning_parser the shipped antecedent address scan, on the relabel lead's own text
+            for raw in _NO_ANTECEDENT_SECTION_RE.findall(_normalize_space(lead).partition(":")[0])
+        ),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _NOWalkedLead:
+    """A lead the unstructured walk read, and the first sequence number it could mint."""
+
+    text: str
+    base_id: Optional[str]
+    part_index: Optional[int]
+    first_sequence: int
+
+
+@dataclass(frozen=True, slots=True)
+class _NORelabelExposure:
+    """A lead whose write a relabel sentence that lowered no RENUMBER leaves unproven."""
+
+    lead: _NOWalkedLead
+    refusal: str
+    relabel: str
+    moved: tuple[str, ...]
+    withdrawn: tuple[LegalOperation, ...]
+
+
+def _no_op_overwrites_an_occupant(op: LegalOperation) -> bool:
+    """A REPLACE, or an INSERT the apply seam recovers by replacing what stands at its label.
+
+    An INSERT stamped with one of ``_NO_INSERT_OCCUPIED_REFUSING_TAGS`` refuses
+    at apply when its label is occupied, so it destroys nothing and stands.
+    """
+    if op.payload is None:
+        return False
+    if op.action is StructuralAction.REPLACE:
+        return True
+    return op.action is StructuralAction.INSERT and not any(
+        tag in _NO_INSERT_OCCUPIED_REFUSING_TAGS for tag in (op.provenance_tags or ())
+    )
+
+
+def _no_write_lands_on_moved_label(
+    op: LegalOperation,
+    move: _NORelabelMove,
+    labels: Sequence[str],
+    named_sections: frozenset[str],
+) -> bool:
+    """Does ``op`` write new text at a label ``move`` says a standing provision leaves?"""
+    if not _no_op_overwrites_an_occupant(op):
+        return False
+    if op.target.leaf_kind() != move.kind or op.target.leaf_label() not in labels:
+        return False
+    if move.kind in _NO_RELABEL_SECTIONLESS_KINDS:
+        return True
+    path = op.target.path
+    section_at = next((at for at, (kind, _label) in enumerate(path) if kind == "section"), -1)
+    section = path[section_at][1] if section_at >= 0 else ""
+    if move.section:
+        if section != move.section:
+            return False
+    elif named_sections and section not in named_sections:
+        return False
+    # Either side may leave a container unsaid ("§ 5 bokstav c" in a section of
+    # one ledd), so the shorter chain has only to close the longer one.
+    shorter, longer = sorted((move.containers, tuple(path[section_at + 1 : -1])), key=len)
+    return not shorter or longer[-len(shorter) :] == shorter
+
+
+def _no_leads_exposed_by_unlowered_relabels(
+    walked: Sequence[_NOWalkedLead],
+    doc_ops_by_base: Mapping[str, Sequence[LegalOperation]],
+) -> list[_NORelabelExposure]:
+    """The leads whose writes a non-lowered relabel sentence of the same act leaves unproven.
+
+    A sentence that names its section reaches every lead of the act that
+    amends the same law. One that names none reaches the lead read just ahead
+    of it in the same part, which is the antecedent its address comes from.
+    """
+    firsts = [lead.first_sequence for lead in walked]
+    ops_by_lead: dict[int, list[LegalOperation]] = {}
+    for base_id, ops in doc_ops_by_base.items():
+        for op in ops:
+            # Leads that minted nothing share a first sequence with the lead
+            # after them, so the last of the equals is the one that minted.
+            owner = bisect.bisect_right(firsts, op.sequence) - 1
+            if owner >= 0 and walked[owner].base_id == base_id:
+                ops_by_lead.setdefault(owner, []).append(op)
+    refusals: dict[int, str] = {}
+    relabels: dict[int, str] = {}
+    moved_labels: dict[int, list[str]] = {}
+
+    def expose(index: int, refusal: str, relabel: str, moved: Sequence[str]) -> None:
+        # A sentence that was read says more than one that was not.
+        if index not in refusals or (moved and refusals[index] == "relabel_unread"):
+            refusals[index], relabels[index] = refusal, relabel
+        held = moved_labels.setdefault(index, [])
+        held.extend(label for label in moved if label not in held)
+
+    for index, relabel_lead in enumerate(walked):
+        if relabel_lead.base_id is None or "blir" not in relabel_lead.text.lower():
+            continue
+        sentence = _no_relabel_sentence(relabel_lead.text)
+        if not sentence.moves and not sentence.unread:
+            continue
+        own = ops_by_lead.get(index, [])
+        own_renumbered = {
+            (op.target.leaf_kind(), op.target.leaf_label()) for op in own if op.action is StructuralAction.RENUMBER
+        }
+        renumber_sources = {
+            op.target.path
+            for op in doc_ops_by_base.get(relabel_lead.base_id, ())
+            if op.action is StructuralAction.RENUMBER and op.destination is not None
+        }
+        same_law = [
+            other for other in range(len(walked)) if other != index and walked[other].base_id == relabel_lead.base_id
+        ]
+        antecedent = [other for other in same_law if other == index - 1 and walked[other].part_index == relabel_lead.part_index]
+        for move in sentence.moves:
+            standing = [label for label in move.labels if (move.kind, label) not in own_renumbered]
+            if move.rewritten or not standing:
+                continue
+            addressed = move.kind in _NO_RELABEL_SECTIONLESS_KINDS or bool(move.section)
+            for other in same_law if addressed else antecedent:
+                if any(
+                    op.target.path not in renumber_sources
+                    and _no_write_lands_on_moved_label(op, move, standing, sentence.named_sections)
+                    for op in ops_by_lead.get(other, ())
+                ):
+                    expose(other, "relabel_unlowered", relabel_lead.text, [f"{move.kind}:{label}" for label in standing])
+        if sentence.unread and not own_renumbered:
+            for other in antecedent:
+                if other in refusals:
+                    continue
+                if any(
+                    _no_op_overwrites_an_occupant(op)
+                    and op.target.path not in renumber_sources
+                    and (
+                        not sentence.named_sections
+                        or any(kind == "section" and label in sentence.named_sections for kind, label in op.target.path)
+                    )
+                    for op in ops_by_lead.get(other, ())
+                ):
+                    expose(other, "relabel_unread", relabel_lead.text, ())
+    return [
+        _NORelabelExposure(
+            lead=walked[index],
+            refusal=refusals[index],
+            relabel=relabels[index],
+            moved=tuple(moved_labels[index]),
+            withdrawn=tuple(ops_by_lead[index]),
+        )
+        for index in sorted(refusals)
+    ]
 
 
 def _no_address_path_detail(read: _NOAddressPathRead) -> str:
@@ -6452,9 +6909,9 @@ def _iter_unstructured_no_change_groups(
     idx = 0
     active_base_id: str | None = None
     active_part_index: int | None = None
-    # W-65: address-path leads whose payload is followed by a relabel sentence,
-    # held until the walk knows whether that sentence lowered. See the post-pass.
-    address_path_awaiting_relabel: list[tuple[str, str, str, str, str]] = []
+    # W-115: every lead the walk reads, with the first sequence it could mint,
+    # so the post-pass can tell which lead minted which op.
+    walked_leads: list[_NOWalkedLead] = []
     # W-68: the last lead that opened by naming a law no switch reader read,
     # while the act it names differs from the one being carried. Set, it marks
     # the carry-over stale for every citation-less lead until the next read
@@ -6546,6 +7003,7 @@ def _iter_unstructured_no_change_groups(
             elif unread_law_head is not None and default_base_id is None:
                 stale_after = unread_law_head
                 lead_base_id = None
+        walked_leads.append(_NOWalkedLead(lead, lead_base_id, child_part_index, sequence))
         payload_nodes: list[etree._Element] = []
         cursor = idx + 1
         while cursor < len(children):
@@ -8288,20 +8746,6 @@ def _iter_unstructured_no_change_groups(
                 idx += 1
                 continue
             address_group = sequence
-            if address_path.verb == "replace" and cursor < len(children) and _part_index(cursor) == child_part_index:
-                follower = _repair_no_mojibake(
-                    _normalize_space(" ".join(str(_t) for _t in children[cursor].itertext()))
-                )
-                if _no_address_path_relabel_follows(follower):
-                    address_path_awaiting_relabel.append(
-                        (
-                            lead_base_id,
-                            f"{source_id}:{lead_base_id}:{address_group}",
-                            lead,
-                            follower,
-                            _no_address_path_detail(address_path),
-                        )
-                    )
             for leg in address_legs:
                 doc_ops.append(
                     LegalOperation(
@@ -8337,43 +8781,43 @@ def _iter_unstructured_no_change_groups(
             )
         idx += 1
 
-    # W-65 post-pass. An address-path lead followed by a relabel sentence lowers
-    # only if that sentence lowered too: its RENUMBERs are what vacate the labels
-    # the new text takes (the promotion below then turns the overlapping
-    # REPLACEs into INSERTs). If the relabel refused, the lead is withdrawn whole
-    # with a typed receipt, because nothing says which standing ledd its legs
-    # would overwrite.
-    for held_base_id, held_group_id, held_lead, held_follower, held_address in address_path_awaiting_relabel:
-        held_ops = doc_ops_by_base.get(held_base_id, [])
-        if any(
-            op.action is StructuralAction.RENUMBER and op.source is not None and op.source.raw_text == held_follower
-            for op in held_ops
-        ):
-            continue
-        withdrawn = [
-            op
-            for op in held_ops
-            if op.group_id == held_group_id and NO_ADDRESS_PATH_PROVENANCE_TAG in (op.provenance_tags or ())
-        ]
-        doc_ops_by_base[held_base_id] = [op for op in held_ops if op not in withdrawn]
-        _append_no_unstructured_parse_adjudication(
-            adjudications_out,
-            kind=NO_PARSE_ADDRESS_PATH_NOT_LOWERED,
-            message=(
-                "Norway address-path lead is followed by a relabel sentence that did not lower; "
-                "the lead was withdrawn rather than written over provisions the relabel would have moved."
-            ),
-            source_id=source_id,
-            lead=held_lead,
-            base_id=held_base_id,
-            detail={
-                "refusal": "relabel_follows_unlowered",
-                "verb": "replace",
-                "address": held_address,
-                "follower": held_follower[:400],
-                "withdrawn_targets": tuple(_no_address_detail(op.target) for op in withdrawn),
-            },
-        )
+    # W-115 post-pass. A write stands only if no relabel sentence of the act says
+    # the provision at its label moves, or if that sentence lowered the RENUMBER
+    # that vacates the label (the promotion below then turns the write into an
+    # INSERT). Otherwise the lead is withdrawn whole with a typed receipt: lowered
+    # alone it would overwrite a provision the act keeps in force. Repeated,
+    # because a withdrawn lead may itself have minted a RENUMBER another write
+    # leaned on.
+    while True:
+        exposures = _no_leads_exposed_by_unlowered_relabels(walked_leads, doc_ops_by_base)
+        if not exposures:
+            break
+        for exposure in exposures:
+            exposed_base_id = exposure.lead.base_id
+            assert exposed_base_id is not None
+            withdrawn_op_ids = {op.op_id for op in exposure.withdrawn}
+            doc_ops_by_base[exposed_base_id] = [
+                op for op in doc_ops_by_base[exposed_base_id] if op.op_id not in withdrawn_op_ids
+            ]
+            _append_no_unstructured_parse_adjudication(
+                adjudications_out,
+                kind=NO_PARSE_LEAD_WITHDRAWN_RELABEL_UNLOWERED,
+                message=(
+                    "Norway unstructured lead writes at a label that a relabel sentence of the same act "
+                    "says a standing provision leaves, and that sentence lowered no renumber; the lead "
+                    "was withdrawn rather than written over the provision."
+                ),
+                source_id=source_id,
+                lead=exposure.lead.text,
+                base_id=exposed_base_id,
+                detail={
+                    "refusal": exposure.refusal,
+                    "relabel": exposure.relabel[:400],
+                    "moved": exposure.moved,
+                    "withdrawn_targets": tuple(_no_address_detail(op.target) for op in exposure.withdrawn),
+                    "withdrawn_actions": tuple(_no_action_value(op.action) for op in exposure.withdrawn),
+                },
+            )
 
     return [
         (base_id, _promote_no_replace_with_following_renumber_insert(doc_ops))
@@ -14449,6 +14893,32 @@ def _apply_no_ops_fold(
                                     "action": legacy_text_action_value(op),
                                     "target": str(op.target),
                                     "target_parent": str(target_parent),
+                                },
+                            )
+                            _assert_no_invariant_violations(op)
+                            return
+                        if NO_ADDRESS_PATH_PROVENANCE_TAG in (op.provenance_tags or ()):
+                            # W-115: the lane takes no missing-target recovery,
+                            # and building the container an address names is
+                            # one ("§ 11-1 nr. 4 nytt tredje punktum" in a
+                            # section with no nr. 4 minted an empty item to
+                            # hold the sentence).
+                            _append_no_replay_adjudication(
+                                adjudications_out,
+                                kind=NO_REPLAY_ADDRESS_PATH_TARGET_REFUSED,
+                                message=(
+                                    "Norway replay refused an address-path insert: the provision it "
+                                    "inserts into does not resolve."
+                                ),
+                                op=op,
+                                detail={
+                                    "rule_id": NO_REPLAY_ADDRESS_PATH_TARGET_REFUSED,
+                                    "family": "unsupported_or_unresolved_action",
+                                    "refusal": "parent_unresolved",
+                                    "action": _no_action_value(op.action),
+                                    "target": str(op.target),
+                                    "target_parent": str(target_parent),
+                                    "resolved_path": _no_path_label(prefix_path) if prefix_path else "",
                                 },
                             )
                             _assert_no_invariant_violations(op)

@@ -953,6 +953,10 @@ def test_corpus_no_consolidation_inventory_counters_and_would_be_ceiling() -> No
     # 27 -> 28 / ``None`` 2,557 -> 2,556 at W-65: ``no/lov/2010-09-03-56`` gets
     # its first binding, ``no/lovtid/2012-01-20-7``'s ten address-path ops, and
     # that act is contingent.
+    # 63 -> 62 / ``None`` 2,556 -> 2,557 at W-115: ``no/lov/2013-04-26-16`` loses
+    # its only binding. ``no/lovtid/2013-06-21-73``'s "… § 16-2 nytt andre ledd
+    # skal lyde:" is withdrawn because "Andre til femte ledd blir nytt tredje
+    # til sjette ledd." lowered no renumber.
     assert would_be == Counter(
-        {"None": 2556, "fully_replayable": 63, "blocked_contingent": 28}
+        {"None": 2557, "fully_replayable": 62, "blocked_contingent": 28}
     )

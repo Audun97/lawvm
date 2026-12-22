@@ -407,11 +407,25 @@ _NO_RULE_SPECS: Dict[str, str] = {
         "not a punktum, or a payload that does not prove which node is which "
         "(absent, not made of text articles alone, wrong count, a numberedLegalP "
         "under a nr. address, list structure under an item or punktum leaf, a "
-        "sentence count that differs from the punktum count), or "
-        "'relabel_follows_unlowered': the next lead is a relabel sentence "
-        "('Nåværende andre ledd blir nytt femte ledd.') that itself refused, so "
-        "the labels the new text takes were never vacated and the lead is "
-        "withdrawn. All-or-nothing: no leg of the lead lowers. W-65."
+        "sentence count that differs from the punktum count). All-or-nothing: "
+        "no leg of the lead lowers. W-65. (A lead whose relabel did not lower is "
+        "withdrawn under 'no_parse_lead_withdrawn_relabel_unlowered' since W-115.)"
+    ),
+    "no_parse_lead_withdrawn_relabel_unlowered": (
+        "A Norway unstructured 'skal lyde' lead lowered a write (a REPLACE, or an "
+        "INSERT the apply seam would recover by replacing the occupant) at a "
+        "label that a relabel sentence of the same act says a standing provision "
+        "leaves ('§ 7 annet ledd skal lyde:' with 'Nåværende annet ledd blir nytt "
+        "tredje ledd.'), and that sentence lowered no RENUMBER from the label. "
+        "Lowered alone the write would overwrite text the act keeps in force, so "
+        "the whole lead is withdrawn. 'refusal' is 'relabel_unlowered' (the "
+        "sentence's source side was read; 'moved' names the standing labels, "
+        "'relabel' quotes the sentence) or 'relabel_unread' (the lead just ahead "
+        "of a sentence that says something becomes a provision, whose source "
+        "side no reader read). A sentence that names its section reaches every "
+        "lead of the act for the same law; one that names none reaches the lead "
+        "read just ahead of it. A sentence ending 'og skal lyde' replaces what it "
+        "moves and exposes nothing. W-115."
     ),
     "no_parse_item_insert_payload_extent_unprovable": (
         "A Norway item-depth NEWNESS PAYLOAD announcement resolved its address "
@@ -930,8 +944,10 @@ _NO_RULE_SPECS: Dict[str, str] = {
         "recoveries that would insert it), 'ambiguous' (a step matches several "
         "nodes, which the first-match resolver would settle by tree order), "
         "'item_host_not_unique' (a ledd-less '§ 2 nr. 2' in a section with "
-        "several ledd) or 'resolver_disagrees'. No write lands and the op is "
-        "rejected with a typed blocking receipt. W-65."
+        "several ledd) or 'resolver_disagrees'. Since W-115 also an INSERT "
+        "whose parent provision does not resolve ('parent_unresolved'): the "
+        "shipped parent walk would build an empty container to hold it. No "
+        "write lands and the op is rejected with a typed blocking receipt. W-65."
     ),
     "no_replay_address_path_insert_occupied_target_refused": (
         "A W-65 address-path INSERT ('nytt tredje ledd skal lyde') found its "

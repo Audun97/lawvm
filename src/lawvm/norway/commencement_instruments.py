@@ -1580,6 +1580,12 @@ class NOCommencementActPartEvidence:
     ``unsectioned_op_laws`` are the same facts at section granularity and stay
     for the callers that supply only them."""
 
+    withheld_law_ids: tuple[str, ...] = ()
+    """W-115. Laws the act addresses with a lead whose ops the grafter's relabel
+    guard withdrew, and binds no other op on. They carry nothing to date, and
+    they still make the act a multi-law act: the single-law reading of a
+    section list is refused while one stands."""
+
 
 @dataclass(frozen=True, slots=True)
 class NOCommencementOpAddress:
@@ -3027,7 +3033,9 @@ def _section_scoped_authorization_scope(
         parts_by_law.setdefault(law_id, []).append(part_label)
     bound = set(evidence.bound_law_ids)
     known_laws = bound | set(parts_by_law)
-    single_law = next(iter(bound)) if len(bound) == 1 else ""
+    # W-115: an act whose lead on a second law was withdrawn only looks
+    # single-law (``no/lovtid/2020-06-19-80``, whose own § 10 the instrument dates).
+    single_law = next(iter(bound)) if len(bound | set(evidence.withheld_law_ids)) == 1 else ""
 
     def resolve(item: NOCommencementScopeItem) -> str:
         if item.kind == "part":

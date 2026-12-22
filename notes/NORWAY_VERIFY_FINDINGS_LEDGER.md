@@ -49,6 +49,7 @@ consolidation; every class below is evidence to triage, not a repair license.
 | **2026-08-12, after W-66 (76 candidates, unmoved)** | **29** | **47** | 0 |
 | **2026-08-12, after W-70 (76 candidates, unmoved)** | **29** | **47** | 0 |
 | **2026-10-05, after W-65 (82 candidates, unmoved since W-101)** | **31** | **51** | 0 |
+| **2026-10-05, after W-115 (82 candidates, unmoved)** | **31** | **51** | 0 |
 
 W-15 commensurability caveat: the candidate set moved 58 → 56, so the 21/35
 row is not row-for-row comparable with the 18/40 row above. On the 54 laws
@@ -8709,17 +8710,122 @@ acquisition ceilings, not replay failures; excluded from engine-defect counts.
    name (which key, which row), as the status coercion now does. In
    `index.py`, so the sweep baseline is regenerated with it.
 
-115. **W-115 (a ledd replacement that lands before its relabel, in
-   the shipped lane):** found by W-65's blast. "§ X annet og tredje ledd
-   skal lyde:" followed by "Nåværende annet ledd blir nytt fjerde ledd."
-   is one instruction in two leads. If the relabel refuses, the shipped
-   ledd, punktum and bokstav productions still lower the first half and
-   overwrite the ledd the relabel would have moved. W-65 withdraws its
-   own leads in that case (68 of them); the shipped readers have no
-   such check. Not yet censused: count shipped `skal lyde` leads whose
-   follower is a refused relabel, replay their bases, and decide
-   between withdrawing and ordering. Destroys in-force text where it
-   fires, so it ranks above coverage items.
+115. **W-115 (a `skal lyde` lead that lands before its relabel):** DONE
+   (2026-10-05; artifacts `.tmp/w115/`). Found by W-65's blast. "§ 7
+   annet ledd skal lyde:" followed by "Nåværende annet ledd blir nytt
+   tredje ledd." is one instruction in two leads. If the relabel lowers
+   no RENUMBER, the first half lands alone on the ledd the act keeps.
+   **The decision.** The item asked for a choice between withdrawing
+   the lead and ordering the pair, which means lowering the relabel.
+   I withdraw. Ordering is the better end state and it is queued as
+   W-118, because it is a new lowering with its own destination
+   grammar, atomic ordering and occupied-label proof. The guard stays
+   useful after W-118 for every relabel that still refuses.
+   **Census, at HEAD `934e5f15`.** The hazard is wider than the item
+   said. It is not only REPLACE and not only ledd. An INSERT ("nytt
+   annet ledd skal lyde") onto a label the relabel never vacated is
+   recovered at apply by replacing the occupant, so it destroys the
+   same text. Sections, punktum, bokstav, nr. and chapters all carry
+   it. 3,839 walked leads hold the word `blir`. W-65's own guard
+   tested for that word alone.
+   **What was built.** `_no_relabel_sentence` reads a relabel sentence
+   in one token pass and says which standing provisions it moves. It
+   reads the source side to its end with the step grammar of the
+   address-path lead, now shared as `_no_address_path_steps`. Of the
+   destination it asks only that it starts an address. It reads
+   section lists and ranges, a section written after its steps
+   ("første ledd i § 24"), chapters, a repeal clause ahead of the move
+   ("§ 7 første ledd annet punktum oppheves. Nåværende tredje punktum
+   blir …"), and a second clause joined by `og`. A clause that ends
+   "og skal lyde" replaces the text it moves, so it exposes nothing.
+   Of the 3,839 leads it reads a move in 2,221, marks 109 as a relabel
+   it cannot read, and finds no relabel in 1,509. It lowers nothing.
+   **The rule.** The walk records every lead it reads with the first
+   sequence number it could mint. After the walk, a lead is withdrawn
+   whole when one of its writes lands on a label that a relabel
+   sentence of the same act and law says a standing provision leaves,
+   and no RENUMBER from that label exists. A sentence that names its
+   section reaches every lead of the act on that law. A sentence that
+   names none reaches the lead read just ahead of it in the same part.
+   The lead ahead of an unread relabel is withdrawn too, unless the
+   sentence names only other sections. An INSERT that already refuses
+   an occupied label at apply (W-77's tag family, the address path) is
+   left alone, because it destroys nothing. The receipt is
+   `no_parse_lead_withdrawn_relabel_unlowered`, blocking, with
+   `refusal` (`relabel_unlowered` or `relabel_unread`), the sentence,
+   the moved labels and the withdrawn targets. It replaces W-65's
+   `relabel_follows_unlowered`.
+   **Measured, whole corpus (3,089 acts).** 271 leads are withdrawn
+   over 191 acts and 126 base laws, 323 ops (182 REPLACE, 141 INSERT).
+   By the level that moves: ledd 91, section 84, punktum 72, bokstav
+   and nr. 13, chapter 4, unread 7. Ops 32,487 → 32,276: 277 removed,
+   66 added. The 66 are 42 of W-65's 68 withdrawals, which the typed
+   reader releases: a nynorsk law switch ("… blir desse endringane
+   gjort:"), a repeal-then-shift on other labels, an "og skal lyde",
+   or an insert that refuses at apply. 26 of the 68 stay withdrawn.
+   `address_path_not_lowered` 591 → 523.
+   Index: entries 2,660 → 2,652 (nine acts lose their only op, one
+   enters), bindings 7,043 → 7,013, declared-target gap 749 → 769 acts
+   and 1,982 → 2,011 pairs, base laws 801 → 800 (`2013-04-26-16`).
+   **Replay, every bound law before and after (800, 346 with an
+   original).** 21 laws move and no replay error appears or changes.
+   The recovery that replaces an occupant on INSERT fires 109 times,
+   down from 127. On the 15 moved laws that have a consolidation I
+   compared sentences. The guard keeps 54 sentences of standing text
+   that the replay used to destroy, and today's consolidation still
+   prints 45 of them. It stops writing 83 sentences of new text, and
+   the consolidation prints 73 of those. Six moved laws are repealed
+   and have nothing to compare against.
+   **Known cost.** Rows go up. On those 15 laws 4,199 → 4,240, 16
+   closed and 57 opened. Before, a pair cost one row: the moved
+   provision was missing. Now it costs two: the old text stands at the
+   label and the moved provision is still missing. The replay holds
+   the law as it stood before the amendment and says so with a
+   blocking receipt, where it used to hold new text beside a silent
+   hole. W-118 closes both rows.
+   **Scan.** 82 candidates, 31/51, unchanged. Rows 1,460 → 1,466,
+   unexplained 449 → 455, ceiling 1,011. All six are eierseksjonsloven
+   § 38 (`2017-06-16-65`, 2 → 8): `2019-04-10-13` writes "§ 38 første,
+   nytt andre og tredje ledd skal lyde:" and then "Noverande andre
+   ledd blir nytt fjerde ledd, og noverande tredje ledd blir nytt
+   femte ledd."
+   **Sweep.** Destructive writes into known-incomplete bases
+   4,251 → 4,207 over 23 rows, all downward. The removing column holds
+   at 269, membership at 159 laws, firings at 8.
+   **Three things found on the way.**
+   (a) One released address-path INSERT built an empty container:
+   "§ 11-1 nr. 4 nytt tredje punktum" in a section with no nr. 4
+   (`2007-12-14-110`, skattebetalingsloven). The lane said it took no
+   missing-target recovery, and the shipped parent walk is one. Such
+   an INSERT is now refused, `no_replay_address_path_target_refused`
+   with `parent_unresolved`. It fired nowhere before this item.
+   (b) `2020-06-19-80` lost its only lead on smittevernloven to the
+   guard and looked single-law again. The section-scoped commencement
+   lane then dated atomenergiloven § 56 a from the act's own § 10,
+   twelve days late. The index now passes the withdrawn law as
+   `withheld_law_ids` and the single-law reading refuses while one
+   stands. Section-scoped grants hold at 280. This is W-116's hazard
+   from the other side.
+   (c) The shipped repeal-then-shift production lowers its REPEAL and
+   drops the shift without a receipt when the shift names a range
+   ("§ 16 annet ledd oppheves. Nåværende tredje til åttende ledd blir
+   annet til syvende ledd."). 22 leads over 19 acts. Queued as W-119.
+   **Commencement.** Whole-act grants 553 → 552 and widened 477 → 476,
+   the two acts that leave the index (`2021-12-22-157`,
+   `2016-09-16-81`). Complete section-scoped bindings 223 → 224.
+   **Kringkastingsloven witness (full chain).** Unmoved: 64/75
+   clean sections, 203/15 ops, 26 rows. No amendment of that law
+   carries the shape.
+   **Tests.** `tests/test_norway_relabel_guard.py`: the reader (30
+   read shapes, 7 unread, 8 that are no relabel), the withdrawal for
+   each production through the walk, the negatives, parse and apply
+   end to end with the unguarded lead shown to destroy the ledd, the
+   address-path INSERT refusal, and two corpus tests (akvakulturloven
+   § 7 by text, and a structural check of every receipt).
+   **Not taken.** A write below a moved provision ("§ 12 annet ledd
+   skal lyde:" in an act that also says "Nåværende § 12 blir § 13") is
+   not withdrawn. Which § 12 the drafter means is open. The structured
+   `data-move-part` lane was not examined.
 
 116. **W-116 (the section-scoped commencement lane refuses a multi-law
    act):** from W-65's known cost. `no/lovtid/2017-06-16-56` and
@@ -8728,6 +8834,13 @@ acquisition ceilings, not replay failures; excluded from engine-defect counts.
    named law, so a per-law reading of the grant should hold whatever
    else the act amends. 112 refusals stand in the lane; how many are
    this shape is not measured.
+   W-115 met the same hazard from the other side. Its guard withdraws
+   `2020-06-19-80`'s only lead on smittevernloven, the act looked
+   single-law again, and the lane dated atomenergiloven § 56 a from
+   the act's own § 10. The index now carries a withdrawn law as
+   `withheld_law_ids` and the single-law reading refuses. A per-law
+   reading has to tell the act's own section numbers from the base
+   law's before it can grant on either.
 
 117. **W-117 (address-path residue):** what W-65 read and refused, and
    what it did not read. Read and refused, 591: `§ X overskriften skal
@@ -8742,6 +8855,43 @@ acquisition ceilings, not replay failures; excluded from engine-defect counts.
    185 chapter-level inserts whose body is a run of `defaultP` sections
    and 121 heading leads ("Lovens tittel skal lyde:", "Overskriften til
    kapittel N skal lyde:").
+
+118. **W-118 (lower the relabel sentence, so the pair W-115 withdraws
+   applies whole):** from W-115. `_no_relabel_sentence` reads the
+   source side of 2,221 relabel leads. The shipped relabel readers
+   lower a RENUMBER for fewer of them, and each one they refuse now
+   costs its `skal lyde` half as well: 271 leads withdrawn, 323 ops,
+   two divergence rows per pair where the replay can be compared.
+   The worklist is the `no_parse_lead_withdrawn_relabel_unlowered`
+   receipts, by the level that moves: ledd 91, section 84, punktum 72,
+   bokstav and nr. 13, chapter 4. Three populations, smallest step
+   first. (a) Sentences the shipped readers already read and refuse
+   only for the address, because the lead ahead is a numbered
+   `legalP` law switch ("I lov … skal § 7 annet ledd lyde:") that the
+   antecedent rule does not look at. The walk now knows that lead and
+   the address of its ops. (b) Section relabels with a spaced label, a
+   list or a range ("Nåværende § 73 a blir ny § 73 b.", "Nåværende
+   §§ 24 til 26 blir nye §§ 26 til 28."). (c) Ledd and punktum
+   sentences the readers decline on vocabulary or word order
+   ("sjuande", "Tidligere", "§ 2 første ledd nåværende andre
+   punktum …", no currency word). Needs the destination side read to
+   its end, W-66's vacate-before-occupy order, and the apply-plane
+   refusal on an occupied destination. A ledd that becomes a sentence
+   of another ledd is a relocation and stays out. Ranks first among
+   the coverage items: it repays W-115's cost and stops the
+   destruction for good where it lowers.
+
+119. **W-119 (the repeal-then-shift lead drops a ranged shift without
+   a receipt):** found while landing W-115. "§ 16 annet ledd oppheves.
+   Nåværende tredje til åttende ledd blir annet til syvende ledd."
+   lowers its REPEAL and no RENUMBER. The shipped round-trip does not
+   expand `til`, both ordinal lists come back empty, their lengths
+   agree at zero, and the arity receipt never fires. 22 leads over 19
+   acts. The law is left one ledd short with every later label off by
+   one, so a later act that addresses "§ 16 tredje ledd" hits the
+   wrong ledd. Smallest fix: refuse the lead whole with a receipt, as
+   W-65 did for the read that names nothing. The full fix is W-118's
+   reader, which reads the range.
 
 ## 5. Demo / Inspection Tooling
 
@@ -8759,6 +8909,23 @@ feed anything back into replay. The index page's verdict grouping is a
 browsing aid; `no-verify-partition` remains the authoritative classifier.
 
 ## 6. Changelog
+
+- **2026-10-05 (W-115, a `skal lyde` lead is withdrawn when the relabel
+  of its label did not lower; 271 leads, and rows go up)** One reader
+  for the relabel sentence replaces W-65's `blir` substring test and
+  guards every production of the walk. A lead whose REPLACE, or INSERT
+  that would replace an occupant, lands on a label its own act says a
+  standing provision leaves is withdrawn with a typed receipt. Ops
+  32,487 → 32,276 (277 removed, 66 released from W-65's guard). All
+  800 bound laws replayed before and after: 21 move, the guard keeps
+  54 sentences the replay used to destroy (45 still printed by the
+  consolidation) and stops writing 83 (73 still printed). Cost: rows
+  4,199 → 4,240 on the 15 comparable laws, scan rows 1,460 → 1,466
+  (eierseksjonsloven § 38), 31/51 unchanged. Hazard-census destructive
+  writes 4,251 → 4,207. Closed on the way: an address-path INSERT that
+  built an empty container, and a commencement grant that would have
+  returned on an act that only looked single-law. Opened W-118 (lower
+  the relabel, which repays the cost) and W-119. Detail in item 115.
 
 - **2026-10-05 (W-65, the address-path lead; 19 scan rows close, one
   over-repeal caught and guarded on the way)** One token-pass reader

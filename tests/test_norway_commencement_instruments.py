@@ -2838,7 +2838,10 @@ def test_w51_corpus_zero_early_over_every_whole_act_grant() -> None:
     # an address-path lead each, and take their instrument's whole-act date
     # (``2009-06-19-80``, ``2015-01-09-1``, ``2018-04-20-11``, ``2020-06-19-79``,
     # ``2022-06-17-64``). None leaves.
-    assert len(grants) == 553
+    # 553 -> 552 at W-115: ``no/lovtid/2021-12-22-157`` leaves the index. Its one
+    # op was "§ 6 a skal lyde:", withdrawn because "Nåværende § 6 a blir ny
+    # § 6 b." lowered no renumber.
+    assert len(grants) == 552
     early = [
         (d["source_id"], d["effective_date"], sibling_id, sibling_date)
         for d in grants
@@ -2936,11 +2939,12 @@ def test_w51_corpus_totals_and_the_untouched_part_routes() -> None:
     # ``test_w53_corpus_zero_early_…``, ``test_w47_corpus_totals_…``).
     assert counts == {
         # 548 -> 553 and 471 -> 477 at W-65; entrants at the per-route pins.
-        NO_COMMENCEMENT_EXECUTION_AUTHORIZED: 553,
+        # 553 -> 552 and 477 -> 476 at W-115; the two leavers at the same pins.
+        NO_COMMENCEMENT_EXECUTION_AUTHORIZED: 552,
         # 469 -> 470 at W-104: ``no/lovtid/2004-07-02-68`` (the Medietilsynet
         # act) gains its first index entry from the addressed word-substitution
         # production and is dated by its own resolution through this route.
-        NO_COMMENCEMENT_WIDENED_WHOLE_ACT_EXECUTION_AUTHORIZED: 477,
+        NO_COMMENCEMENT_WIDENED_WHOLE_ACT_EXECUTION_AUTHORIZED: 476,
         NO_COMMENCEMENT_PART_EXECUTION_AUTHORIZED: 34,
         NO_COMMENCEMENT_MULTI_PART_EXECUTION_AUTHORIZED: 4,
         NO_COMMENCEMENT_NAMED_PART_LIST_EXECUTION_AUTHORIZED: 33,
@@ -3703,7 +3707,10 @@ def test_w53_corpus_zero_early_over_every_widened_grant() -> None:
     # (``2001-06-15-34``, ``2001-12-14-98``, ``2003-02-21-12``, ``2003-06-27-70``,
     # ``2004-05-28-29``, ``2021-06-11-79``). ``2001-12-14-98`` is back: its leads
     # now lower through the address path onto the act its own head names.
-    assert len(grants) == 477
+    # 477 -> 476 at W-115: ``no/lovtid/2016-09-16-81`` leaves the index. Its one
+    # op was "Kapittel 12 skal lyde:", withdrawn because "Nåværende kapittel 12
+    # blir nytt kapittel 13." lowered no renumber.
+    assert len(grants) == 476
     early = [
         (d["source_id"], d["effective_date"], sibling_id, sibling_date)
         for d in grants
@@ -4038,7 +4045,8 @@ def test_w73_corpus_title_cited_route_dates_exactly_five_acts() -> None:
     # § 1 femte ledd lyde:" under a head the walk now binds to the act it names
     # (2 ops, 2021-06-18 by ``no/forskrift/2021-06-18-2009``).
     # 548 -> 553 at W-65, the five entrants named at ``test_w51_corpus_zero_early_…``.
-    assert len(shipped) == 553
+    # 553 -> 552 at W-115, the leaver named there.
+    assert len(shipped) == 552
 
     # The reader's own corpus population, over the candidates rather than the
     # grants: 15 instruments carry the title-cited proof, and the five above are
@@ -4130,6 +4138,7 @@ def _w100_evidence(
     law_section_labels: dict[str, frozenset[str]] | None = None,
     unsectioned_op_laws: tuple[str, ...] = (),
     law_op_addresses: dict[str, tuple[NOCommencementOpAddress, ...]] | None = None,
+    withheld_law_ids: tuple[str, ...] = (),
 ) -> NOCommencementActPartEvidence:
     return NOCommencementActPartEvidence(
         part_law_ids=part_law_ids or {},
@@ -4137,6 +4146,7 @@ def _w100_evidence(
         law_section_labels=law_section_labels or {},
         unsectioned_op_laws=unsectioned_op_laws,
         law_op_addresses=law_op_addresses or {},
+        withheld_law_ids=withheld_law_ids,
     )
 
 
@@ -4319,6 +4329,13 @@ def test_section_scope_act_statement_with_part_carve_outs() -> None:
         (
             (NOCommencementScopeStatement(subject=_w100_item("sections", "5"), date="2025-04-01"),),
             _w100_evidence(bound_law_ids=(_W100_LAW_A, _W100_LAW_B)),
+            "section list without a resolvable law on a multi-law act",
+        ),
+        # W-115: the act's only lead on law B was withdrawn by the relabel
+        # guard, so B binds no op. The act is still a two-law act.
+        (
+            (NOCommencementScopeStatement(subject=_w100_item("sections", "5"), date="2025-04-01"),),
+            _w100_evidence(bound_law_ids=(_W100_LAW_A,), withheld_law_ids=(_W100_LAW_B,)),
             "section list without a resolvable law on a multi-law act",
         ),
         (
@@ -5174,8 +5191,15 @@ def test_w100_corpus_totals() -> None:
     # helsepersonelloven and smittevernloven return to contingent. Refusals
     # 109 -> 112 (those two and ``2002-12-20-94``'s new undated labels);
     # ledger item 65 queues the multi-law section-scoped lane.
+    # W-115 holds 280. Its guard withdraws ``2020-06-19-80``'s only lead on
+    # smittevernloven, which would make the act look single-law again and date
+    # atomenergiloven § 56 a from the act's own § 10. The withdrawn law is
+    # carried as ``withheld_law_ids`` and the act stays refused.
+    # 223 -> 224 complete at W-115: ``2008-12-19-117``'s one op on an undated
+    # label of pengespilloven ("§ 15 skal lyde:") is withdrawn, so every op the
+    # act still binds on that law carries a date.
     assert len(grants) == 280
-    assert sum(1 for g in grants if g["complete"]) == 223
+    assert sum(1 for g in grants if g["complete"]) == 224
     assert sum(1 for g in grants if g["binding_date"]) == 223
     assert len({g["source_id"] for g in grants}) == 123
     assert len({g["law_id"] for g in grants}) == 168
@@ -5197,7 +5221,7 @@ def test_w100_corpus_totals() -> None:
     assert not [r for r in reasons if "moves" in r]
     assert sum(1 for r in reasons if r == "the qualifier spells no path") == 3
     widened = [d for d in index.diagnostics if d.get("rule_id") == NO_COMMENCEMENT_WIDENED_WHOLE_ACT_EXECUTION_AUTHORIZED]
-    assert len(widened) == 477
+    assert len(widened) == 476
     # No act-level grant of this lane, ever: the histogram's contingent column
     # only moves through lane A.
     # 511 -> 516 at W-68, and not through any commencement lane: five acts gain

@@ -1918,7 +1918,14 @@ _NO_INCOMPLETE_BASE_HAZARD = {
     # act's change to helsepersonelloven). Firings 8 -> 8.
     # 4,122 -> 4,251 at W-65: 129 address-path writes (sub-section REPLACE and
     # REPEAL) over 39 rows that move, plus the entrant's 13. Firings 8 -> 8.
-    "hazard_destructive_writes": 4251,
+    # 4,251 -> 4,207 at W-115, and the credit is the relabel guard's: 44 writes
+    # over 23 rows are no longer made, each a ``skal lyde`` lead that would
+    # have landed on a provision its own act says moves (utlendingsloven
+    # [337, 22] -> [333, 22], merverdiavgiftsloven [215, 21] -> [211, 21],
+    # straffeloven 2005 [141, 3] -> [137, 3]). Every row moves downward, the
+    # removing column is byte-identical and the membership is unchanged.
+    # Firings 8 -> 8.
+    "hazard_destructive_writes": 4207,
     # 167 -> 168, and the +1 is NOT a relabel op. ``no/lov/2016-05-27-14`` gains
     # ``no/lovtid/2021-12-22-158:1``, a REPEAL of § 7-6 annet ledd that could not
     # bind before because that law's ledd sequence was one slot out of step; with
@@ -2058,7 +2065,10 @@ _NO_INCOMPLETE_BASE_HAZARD_LAWS_DIGEST = (
     # move by one write each, named in the destructive-writes note above.
     # W-65: ONE law ENTERS (``no/lov/2005-06-10-40`` [13, 0]) and 39 rows move,
     # twelve of them in the removing column (see the note above).
-    "d9999fe685e91b75b23c10cd37a714b55fa955571d7f7da47e5d38b6b0cda3a8"
+    # W-115: MEMBERSHIP UNCHANGED (159 laws, both set differences empty). 23
+    # rows move, all downward and only in the destructive column (see the
+    # count note above).
+    "9d60ef5c00c52ab8039211ecf425ca1ce2d5522f6c377453533bd191684ee2b9"
 )
 
 _REGENERATE = (
@@ -2210,7 +2220,9 @@ def test_no_occupied_destination_sweep_baseline_is_not_stale(
     # through an address-path lead (``1932-06-17-2``, ``1940-03-15-3``,
     # ``1971-06-18-79``, ``1976-06-04-63``, ``1999-06-25-43``, ``2006-12-15-77``,
     # ``2010-09-03-56``); none leaves.
-    assert len(swept) == baseline["swept"]["base_laws"] == 801
+    # 801 -> 800 at W-115: ``2013-04-26-16`` leaves. Its only op was a lead the
+    # relabel guard withdraws (``no/lovtid/2013-06-21-73``).
+    assert len(swept) == baseline["swept"]["base_laws"] == 800
     assert sorted(set(swept)) == swept
     assert set(_NO_OCCUPIED_DESTINATION_LAWS) <= set(swept)
     # 440 laws error before a single op is applied — F-09's sparse-source class,

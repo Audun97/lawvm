@@ -5143,7 +5143,11 @@ def test_no_law_announcement_witness_stays_pinned() -> None:
     # on "§ 37 bokstav i" refuses typed (a bokstav directly under the section
     # is a path the W-102 grammar does not place), so it is one op fewer. The
     # binding property is unchanged.
-    assert len(grouped["no/lov/2005-05-20-28"]) == 23
+    # 23 -> 22 at W-115: "§ 74 annet ledd nytt annet punktum skal lyde:" is
+    # withdrawn. Its follower, "Det gjeldende annet ledd annet punktum blir
+    # annet ledd tredje punktum.", lowers no renumber, and the INSERT would
+    # have replaced the sentence that stands at that label.
+    assert len(grouped["no/lov/2005-05-20-28"]) == 22
     assert len(grouped["no/lov/1975-06-13-39"]) == 1
     # The ex-inert text-replaces ride the corrected base act. Every one of
     # their ``match_text`` values occurs in straffeloven 2005's original LTI
@@ -5639,7 +5643,7 @@ def test_no_revisorloven_consequential_items_enter_the_index() -> None:
     # punktum skal lyde:"). Each op sits on the law its own item announces.
     # Verdipapirfondloven's "§ 3-3a ellevte ledd skal lyde:" is read and then
     # WITHDRAWN: the relabel after its payload refuses, so nothing vacates the
-    # label (``relabel_follows_unlowered``).
+    # label (``no_parse_lead_withdrawn_relabel_unlowered`` since W-115).
     assert {base_id: len(ops) for base_id, ops in grouped.items()} == {
         "no/lov/1956-12-07-1": 4,
         "no/lov/1985-06-21-78": 1,
@@ -7409,7 +7413,12 @@ def test_no_w35_w21_section_412_witness_is_byte_identical() -> None:
     # of this act's consequential items, 12 of them the first op the act lowers
     # for that law. Every one sits on the law its own item announces (audited
     # lead by lead against the before/after op diff); no shipped op moves.
-    assert len(grouped) == 241
+    # 241 -> 240 groups and 578 -> 575 ops at W-115: the relabel guard withdraws
+    # two leads whose follower lowered no renumber. Straffeloven 2005's "§ 74
+    # annet ledd nytt annet punktum skal lyde:" (one op) and, on
+    # ``no/lov/1985-06-21-79``, "§ 6-1 første og nytt annet punktum skal lyde:"
+    # (two ops, the only ones this act lowered for that law, so its group goes).
+    assert len(grouped) == 240
     # 484 -> 493 at W-66: nine sibling-set ledd relabel legs across six of this
     # act's consequential items (straffeloven 2005 § 5, straffeprosessloven
     # § 13, § 41 a, § 32, § 47, § 50). The group COUNT is unmoved, which is the
@@ -7442,11 +7451,12 @@ def test_no_w35_w21_section_412_witness_is_byte_identical() -> None:
     # under the section is a path the W-102 grammar does not place), hence
     # one op fewer. The group count and utleveringsloven's one op are
     # unmoved.
-    assert sum(len(ops) for _base_id, ops in grouped) == 578
+    assert sum(len(ops) for _base_id, ops in grouped) == 575
 
     by_base = dict(grouped)
     # 24 -> 23 at W-104, the same refusal.
-    assert len(by_base["no/lov/2005-05-20-28"]) == 23
+    # 23 -> 22 at W-115, the § 74 lead named above.
+    assert len(by_base["no/lov/2005-05-20-28"]) == 22
     assert len(by_base["no/lov/1975-06-13-39"]) == 1
     assert [op.target.path for op in by_base["no/lov/1751-10-02-0"]] == [
         (("section", "19"), ("sentence", "last"))
@@ -7485,7 +7495,10 @@ def test_no_w35_w21_section_412_witness_is_byte_identical() -> None:
     # payload the digest already held is byte-identical under it.
     # W-65 re-digest: the 45 new ops above join the stream; every op the digest
     # already held is unmoved under it (0 ops removed in the corpus diff).
-    assert digest.hexdigest()[:32] == "f3ab10e44a3f6c90b36cf4808eff3d49"
+    # W-115 re-digest: the three withdrawn ops above leave the stream. The
+    # before/after op diff of this act shows those three removed and nothing
+    # added or changed.
+    assert digest.hexdigest()[:32] == "d47255b56bdec6c8dd81fbc5aa6b14fb"
 
 
 # ---------------------------------------------------------------------------
