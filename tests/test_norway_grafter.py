@@ -56,6 +56,7 @@ from lawvm.norway.grafter import (
     NO_PARSE_ADDRESSED_SUBSTITUTION_PAIR_UNRESOLVED,
     NO_PARSE_ADDRESSED_SUBSTITUTION_PATH_UNRESOLVED,
     NO_PARSE_UNSTRUCTURED_LEAD_BASE_STALE_AFTER_UNREAD_LAW_HEAD,
+    NO_PARSE_WHOLE_LAW_SUBSTITUTION_SCOPE_UNPROVEN,
     NO_REPLAY_SUBSTITUTION_TERM_NOT_UNIQUELY_PRESENT,
     NO_SUBSTITUTION_PROVENANCE_TAG,
     NOHeadingGroup,
@@ -5147,7 +5148,11 @@ def test_no_law_announcement_witness_stays_pinned() -> None:
     # withdrawn. Its follower, "Det gjeldende annet ledd annet punktum blir
     # annet ledd tredje punktum.", lowers no renumber, and the INSERT would
     # have replaced the sentence that stands at that label.
-    assert len(grouped["no/lov/2005-05-20-28"]) == 22
+    # 22 -> 21 at W-120: the two whole-law replacements left here name their
+    # provisions as well. "§ 63 første ledd erstattes …" lowers at § 63 første
+    # ledd. "I §§ 11, 101, … og 194 erstattes «legeme» med «kropp» og «legemet»
+    # med kroppen." is refused whole, because its second pair is not quoted.
+    assert len(grouped["no/lov/2005-05-20-28"]) == 21
     assert len(grouped["no/lov/1975-06-13-39"]) == 1
     # The ex-inert text-replaces ride the corrected base act. Every one of
     # their ``match_text`` values occurs in straffeloven 2005's original LTI
@@ -5158,17 +5163,20 @@ def test_no_law_announcement_witness_stays_pinned() -> None:
         if op.text_patch is not None
     }
     assert text_patches == {
-        "legeme": ("kropp", ()),
         "legemsdel": ("kroppsdel", (("section", "11"), ("subsection", "1"))),
         "og som foretar noe som er ment å lede direkte til utføringen": (
             "og som foretar noe som leder direkte mot utføringen",
             (("section", "16"), ("subsection", "1")),
         ),
-        "er straffri": ("ikke kan straffes", ()),
+        "er straffri": ("ikke kan straffes", (("section", "63"), ("subsection", "1"))),
         "helbred": ("helse", (("section", "158"),)),
     }
     refused = [a for a in adjudications if a.kind == NO_PARSE_ADDRESSED_SUBSTITUTION_PATH_UNRESOLVED]
     assert [(a.detail["label"], a.detail["pairs"]) for a in refused] == [("37", (("samtykket til", "samtykket i"),))]
+    unproven = [a for a in adjudications if a.kind == NO_PARSE_WHOLE_LAW_SUBSTITUTION_SCOPE_UNPROVEN]
+    assert [(a.detail["base_id"], a.detail["refusal"], a.detail["pairs"]) for a in unproven] == [
+        ("no/lov/2005-05-20-28", "text_after_terms_unread", (("legeme", "kropp"),))
+    ]
     # Utleveringsloven keeps only what its own nested item introduced: § 9.
     assert {op.target.path[0] for op in grouped["no/lov/1975-06-13-39"]} == {("section", "9")}
     assert [
@@ -7451,12 +7459,15 @@ def test_no_w35_w21_section_412_witness_is_byte_identical() -> None:
     # under the section is a path the W-102 grammar does not place), hence
     # one op fewer. The group count and utleveringsloven's one op are
     # unmoved.
-    assert sum(len(ops) for _base_id, ops in grouped) == 575
+    # 575 -> 574 at W-120: straffeloven 2005's "I §§ 11, 101, … erstattes «legeme»
+    # …" is refused instead of applied to the whole law. No group leaves.
+    assert sum(len(ops) for _base_id, ops in grouped) == 574
 
     by_base = dict(grouped)
     # 24 -> 23 at W-104, the same refusal.
     # 23 -> 22 at W-115, the § 74 lead named above.
-    assert len(by_base["no/lov/2005-05-20-28"]) == 22
+    # 22 -> 21 at W-120, the «legeme» lead named above.
+    assert len(by_base["no/lov/2005-05-20-28"]) == 21
     assert len(by_base["no/lov/1975-06-13-39"]) == 1
     assert [op.target.path for op in by_base["no/lov/1751-10-02-0"]] == [
         (("section", "19"), ("sentence", "last"))
@@ -7498,7 +7509,11 @@ def test_no_w35_w21_section_412_witness_is_byte_identical() -> None:
     # W-115 re-digest: the three withdrawn ops above leave the stream. The
     # before/after op diff of this act shows those three removed and nothing
     # added or changed.
-    assert digest.hexdigest()[:32] == "d47255b56bdec6c8dd81fbc5aa6b14fb"
+    # W-120/W-121 re-digest: the refused «legeme» replacement leaves the stream
+    # and the § 63 one gains its target path; neither carries a payload. One
+    # payload moves, and only by the full stop its title prints in the act:
+    # ``no/lov/1983-03-04-3`` "§ 15 a. Avskjed av embetsmann.".
+    assert digest.hexdigest()[:32] == "79c854b0ef57fd743722cb3f873461a3"
 
 
 # ---------------------------------------------------------------------------
@@ -10381,6 +10396,12 @@ _NO_W69B_SENTENCE_ADDRESSED_SUBSTITUTIONS = (
 #:   «finansforetaksloven»". Lovdata applied it to § 25 and left § 30 unchanged
 #:   under an inkurie footnote. The row follows the source.
 #:
+#: W-120 adds four rows, 51 -> 55. Their leads were lowered as whole-law
+#: replacements until 2026-12-22; the addresses come from the list the act prints
+#: below the sentence, and each row is one entry of that list. The consolidated
+#: sentence carries the TO term for three (stortingspensjonsloven §§ 2-2 and 3-4,
+#: strålevernloven § 19). Folketrygdloven § 3-25 is repealed since.
+#:
 #: No row was rejected.
 _NO_W104_SENTENCE_ADDRESSED_SUBSTITUTIONS = (
     ("no/lovtid/2001-12-21-118", "no/lov/1997-02-28-19", "section:3-25/subsection:4/sentence:1", "30", "40"),
@@ -10391,6 +10412,7 @@ _NO_W104_SENTENCE_ADDRESSED_SUBSTITUTIONS = (
     ("no/lovtid/2005-12-16-118", "no/lov/2005-04-29-21", "section:21/subsection:2/sentence:1", "ein stønadstakar", "ein stønadstakar eller ektemaken"),
     ("no/lovtid/2005-12-16-118", "no/lov/2005-04-29-21", "section:21/subsection:2/sentence:2", "ein stønadstakar", "ein stønadstakar og ektemaken"),
     ("no/lovtid/2006-06-16-20", "no/lov/1981-04-08-7", "section:10/subsection:1/sentence:4", "fylkestrygdekontoret", "det organ i Arbeids- og velferdsetaten som Arbeids- og velferdsdirektoratet bestemmer"),
+    ("no/lovtid/2006-06-16-20", "no/lov/1997-02-28-19", "section:3-25/subsection:3/sentence:2", "Rikstrygdeverket", "Arbeids- og velferdsdirektoratet"),
     ("no/lovtid/2006-06-16-20", "no/lov/1998-06-26-41", "section:11/subsection:1/sentence:3", "trygdeetatens", "Arbeids- og velferdsetatens"),
     ("no/lovtid/2006-06-16-20", "no/lov/2002-03-08-4", "section:13/subsection:1/sentence:3", "trygdeetatens", "Arbeids- og velferdsetatens"),
     ("no/lovtid/2006-06-16-20", "no/lov/2005-04-29-20", "section:4/subsection:1/sentence:1", "Trygdeetatens innkrevingssentral", "Arbeids- og velferdsetatens innkrevingssentral"),
@@ -10407,12 +10429,15 @@ _NO_W104_SENTENCE_ADDRESSED_SUBSTITUTIONS = (
     ("no/lovtid/2014-12-19-73", "no/lov/1949-07-28-26", "section:26/subsection:2/sentence:1", "uførepensjon", "midlertidig uførepensjon eller uførepensjon"),
     ("no/lovtid/2014-12-19-73", "no/lov/2010-02-19-5", "section:17/subsection:1/sentence:1", "§ 8 tredje ledd", "§ 8 fjerde ledd"),
     ("no/lovtid/2014-12-19-73", "no/lov/2010-02-19-5", "section:18/subsection:1/sentence:1", "§ 8 tredje ledd", "§ 8 fjerde ledd"),
+    ("no/lovtid/2014-12-19-73", "no/lov/2011-12-16-60", "section:2-2/subsection:3/sentence:1", "uførepensjon", "midlertidig uførepensjon eller uførepensjon"),
     ("no/lovtid/2014-12-19-73", "no/lov/2011-12-16-60", "section:2-2/subsection:3/sentence:2", "uførepensjonen", "uføreytelsen"),
+    ("no/lovtid/2014-12-19-73", "no/lov/2011-12-16-60", "section:3-4/subsection:2/sentence:5", "uførepensjon", "midlertidig uførepensjon eller uførepensjon"),
     ("no/lovtid/2015-01-23-4", "no/lov/1992-06-26-86", "section:7-20/subsection:7/sentence:1", "patentloven", "panteloven"),
     ("no/lovtid/2018-12-20-113", "no/lov/1972-05-12-28", "section:10/subsection:1/sentence:2", "Strålevernet", "Direktoratet"),
     ("no/lovtid/2018-12-20-113", "no/lov/1972-05-12-28", "section:10/subsection:1/sentence:3", "Strålevernet", "Direktoratet"),
     ("no/lovtid/2018-12-20-113", "no/lov/1972-05-12-28", "section:10/subsection:1/sentence:4", "Strålevernet", "Direktoratet"),
     ("no/lovtid/2018-12-20-113", "no/lov/1972-05-12-28", "section:16/subsection:1/sentence:2", "Statens strålevern", "direktoratet"),
+    ("no/lovtid/2018-12-20-113", "no/lov/2000-05-12-36", "section:19/subsection:2/sentence:1", "Statens strålevern", "Direktoratet for strålevern og atomsikkerhet"),
     ("no/lovtid/2018-12-20-113", "no/lov/2000-05-12-36", "section:19/subsection:2/sentence:2", "Statens strålevern", "Direktoratet"),
     ("no/lovtid/2018-12-20-117", "no/lov/2008-05-15-35", "section:92/subsection:4/sentence:1", "fengsling", "internering"),
     ("no/lovtid/2018-12-20-117", "no/lov/2008-05-15-35", "section:92/subsection:4/sentence:2", "fengsling", "internering"),
@@ -10466,9 +10491,9 @@ def test_no_w69b_sentence_addressed_substitution_population_is_pinned() -> None:
 
     W-104 opened a second lane that mints the same op shape: the inline
     addressed sentence, tagged ``fallback:unstructured``. It brought 51 rows
-    that had not been adjudicated. Each lane is pinned to its own set, so a row
-    that moves between lanes is also a finding. The 21 above stay exactly the
-    structured lane's.
+    that had not been adjudicated, and W-120 brought four more.
+    Each lane is pinned to its own set, so a row that moves between lanes is
+    also a finding. The 21 above stay exactly the structured lane's.
     """
     from lawvm.norway.grafter import parse_no_amendment_groups
     from lawvm.norway.sources import iter_no_amendment_artifacts

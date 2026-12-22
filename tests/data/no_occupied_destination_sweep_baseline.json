@@ -2,7 +2,7 @@
  "_doc": "Corpus-wide (RENUMBER, dest_occupied) firing sweep + the known-incomplete-base destructive-write census, over EVERY Norway base law. Cached because the sweep is ~3.5 CPU-minutes and the norway shard is not. `corpus` and `code` are the staleness receipt: tests/test_no_renumber_migration.py recomputes both and FAILS when either moved, rather than passing on a stale measurement. Regenerate with `uv run python scripts/inventory_no_occupied_destination_sweep.py --update-baseline`. NOTE: this file is a RECEIPT of what the corpus does, never a statement of what it should do -- a new firing row here is an unadjudicated firing, and it must be adjudicated W-54 style before the verdict table in the test is extended.",
  "as_of": "2026-07-10",
  "code": {
-  "digest": "d37fe90e87a46154f5ec689abd532e74c36a9cd7cdebd51fb1c06697a0eaa901",
+  "digest": "96a51ef19a5a670bcbd9618b1aaa645f31a1338a9e2c580e45c8d6d709fb7599",
   "files": [
    {
     "digest": "e3c727b378ae497fa2fc65a174f837dff2a8417dd458378ac22af35d4bf339fb",
@@ -273,7 +273,7 @@
     "module": "lawvm.norway.commencement_scope"
    },
    {
-    "digest": "8746519c7622a4a5f7d4e9a304bb71f75c4fa96a92bd0684b08f9ab1b684c38b",
+    "digest": "aa03a3ef63643f4ba113493186f95df32f437e3fbca3475dd3c9e76db5b7db38",
     "module": "lawvm.norway.grafter"
    },
    {
@@ -440,7 +440,7 @@
    "unknown_effective": 1
   },
   "hazard_content_removing_writes": 269,
-  "hazard_destructive_writes": 4207,
+  "hazard_destructive_writes": 4210,
   "incomplete_bases": 194,
   "laws": {
    "no/lov/2001-04-20-13": [
@@ -564,7 +564,7 @@
     0
    ],
    "no/lov/2003-12-05-100": [
-    41,
+    44,
     3
    ],
    "no/lov/2003-12-12-108": [
@@ -624,7 +624,7 @@
     0
    ],
    "no/lov/2005-05-20-28": [
-    137,
+    136,
     3
    ],
    "no/lov/2005-05-27-31": [
@@ -832,7 +832,7 @@
     5
    ],
    "no/lov/2011-12-16-60": [
-    22,
+    23,
     1
    ],
    "no/lov/2011-12-16-65": [
@@ -1080,7 +1080,7 @@
     0
    ]
   },
-  "laws_digest": "9d60ef5c00c52ab8039211ecf425ca1ce2d5522f6c377453533bd191684ee2b9"
+  "laws_digest": "28ae9801eadf7a365f99c6334a87d847c7eda59e97cf2495ee8a351c7353932d"
  },
  "rule_id": "no_replay_renumber_occupied_destination_removed",
  "runtime": {

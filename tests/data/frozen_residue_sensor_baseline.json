@@ -11,7 +11,6 @@
       "src/lawvm/finland/frontend_compile.py": 2,
       "src/lawvm/finland/merge.py": 1,
       "src/lawvm/finland/payload_normalize.py": 1,
-      "src/lawvm/norway/grafter.py": 1,
       "src/lawvm/uk_legislation/table_sources.py": 1
     },
     "multi_finditer_same_src": {
@@ -53,7 +52,7 @@
       "src/lawvm/finland/normalize.py": 1,
       "src/lawvm/finland/references/defined_terms.py": 5,
       "src/lawvm/finland/references/eu_transposition.py": 1,
-      "src/lawvm/norway/grafter.py": 3,
+      "src/lawvm/norway/grafter.py": 2,
       "src/lawvm/sweden/fetch.py": 3,
       "src/lawvm/sweden/grafter.py": 1,
       "src/lawvm/tools/oracle_check.py": 1,
@@ -99,11 +98,11 @@
       "src/lawvm/substrate/locus_links.py": 1
     }
   },
-  "grand_total": 430,
+  "grand_total": 428,
   "totals": {
-    "clause_boundary_dup": 55,
+    "clause_boundary_dup": 54,
     "multi_finditer_same_src": 108,
-    "per_op_fstring_regex": 248,
+    "per_op_fstring_regex": 247,
     "span_overlap_dedup": 19
   }
 }

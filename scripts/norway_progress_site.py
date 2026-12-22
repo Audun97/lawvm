@@ -50,6 +50,7 @@ WITNESS_HISTORY = [
     ("W-68", "2026-10-01", 63, 14, 26, "law-switch correctness: a lead binds to the law its head names; witness unmoved"),
     ("W-65", "2026-10-05", 64, 15, 26, "address-path leads (§ label + ledd/bokstav/nr./punktum steps); § 6-1 a closes, chapter 6 title row unmasked"),
     ("W-115", "2026-10-05", 64, 15, 26, "relabel guard for every production of the walk; no amendment of this law carries the shape, witness unmoved"),
+    ("W-120/121", "2026-12-22", 64, 15, 26, "word replacements stay at the provisions they name, titles keep their full stop; witness unmoved"),
 ]
 # Scoreboard rows the ledger records in prose after its table ended.
 SCOREBOARD_EXTRA = [
@@ -58,6 +59,7 @@ SCOREBOARD_EXTRA = [
     ("2026-09-06, after W-102 (82 candidates)", 30, 52, 0),
     ("2026-10-05, after W-65 (82 candidates)", 31, 51, 0),
     ("2026-10-05, after W-115 (82 candidates)", 31, 51, 0),
+    ("2026-12-22, after W-120 and W-121 (82 candidates)", 31, 51, 0),
 ]
 # Second-channel word agreement against NB ALTO over the pilot pages.
 OCR_CHANNELS = [
@@ -71,6 +73,8 @@ LADDER_SHARE = [("A", 72.7), ("A+B", 87.2), ("A+B+C", 97.1), ("R", 2.8)]
 ITEMS = {
     65: ("W-65", "2026-10-05", "done", "Address-path leads: +2,213 ops, 19 scan rows closed (31/51/0); a replacement-before-relabel over-repeal caught and guarded."),
     115: ("W-115", "2026-10-05", "done", "A 'skal lyde' lead is withdrawn when the relabel of its label did not lower: 271 leads, 45 in-force sentences no longer destroyed, 73 no longer written; scan rows 1,460 to 1,466 until W-118 lowers the relabel."),
+    120: ("W-120", "2026-12-22", "done", "A word replacement that names its provisions is no longer applied to the whole law: 12 of 13 such leads narrowed or refused; 19 sentences no longer written, none of them printed by Lovdata."),
+    121: ("W-121", "2026-12-22", "done", "Section titles keep their closing full stop ('mv.'): 601 headings over 155 laws, 414 of them now equal to Lovdata's."),
     87: ("W-81", "2026-08-20", "blocked", "Pre-2001 format probe re-chartered: no Lovdata pre-2001 dataset exists; born-digital corroboration only by agreement."),
     88: ("W-82", "2026-08-17", "done", "Own-text fallback payload reach: 35 declared ops lower with real payloads."),
     89: ("W-83", "2026-08-17", "done", "Klimaloven audit: the 'Lovdata defect' was a superseded (utgått) announcement."),
@@ -97,6 +101,9 @@ NEXT_STEPS = [
      "W-115 withdraws 271 'skal lyde' leads whose relabel half lowers no renumber, because landed alone they overwrite text the act keeps. "
      "Each pair now costs two divergence rows instead of one. Lowering the relabel applies both halves: ledd 91, section 84, punktum 72, bokstav and nr. 13, chapter 4. "
      "Smallest step first: sentences the shipped readers already read and refuse only because the lead ahead is a numbered law-switch item."),
+    ("Lower the rest of the announced word replacements (W-122, W-123)",
+     "88 leads say 'I følgende bestemmelser skal ordet «A» endres til «B»:' over a list of provisions. 13 lower, 58 refuse as unmatched and 11 leave no receipt. "
+     "W-120 built the reader for the list; let the 'endres til' leads reach it. The silent ones come first, because a dropped instruction must leave a receipt."),
     ("Make the ladder itself reproducible",
      "W-103 committed the ladder's output with every candidate, but ladder.py and the four OCR channel outputs (41 MB) "
      "still live under .tmp/w87. Decide what of the per-page engine output is worth committing, or record the exact "

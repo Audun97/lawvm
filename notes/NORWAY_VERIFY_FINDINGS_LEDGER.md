@@ -50,6 +50,7 @@ consolidation; every class below is evidence to triage, not a repair license.
 | **2026-08-12, after W-70 (76 candidates, unmoved)** | **29** | **47** | 0 |
 | **2026-10-05, after W-65 (82 candidates, unmoved since W-101)** | **31** | **51** | 0 |
 | **2026-10-05, after W-115 (82 candidates, unmoved)** | **31** | **51** | 0 |
+| **2026-12-22, after W-120 and W-121 (82 candidates, unmoved)** | **31** | **51** | 0 |
 
 W-15 commensurability caveat: the candidate set moved 58 → 56, so the 21/35
 row is not row-for-row comparable with the 18/40 row above. On the 54 laws
@@ -8893,6 +8894,110 @@ acquisition ceilings, not replay failures; excluded from engine-defect counts.
    W-65 did for the read that names nothing. The full fix is W-118's
    reader, which reads the range.
 
+120. **W-120 (a word replacement that names its provisions was applied to
+   the whole law):** DONE (2026-12-22; artifacts `.tmp/w120/`). Found by
+   comparing this fork with upstream on the same archive. `2014-12-19-73`
+   says "I følgende bestemmelser skal ordet «uførepensjon» erstattes med
+   «midlertidig uførepensjon eller uførepensjon»:" and lists four
+   provisions in the paragraph below. The global text-replace production
+   did not read the list. It wrote the phrase through all of
+   `no/lov/2011-12-16-60`, also where the law already said "midlertidig
+   uførepensjon", so chapter 5 read "Midlertidig midlertidig uførepensjon
+   eller uførepensjon og …". That is §1.1 and §1.3: a named target widened
+   to the statute, with no finding.
+   **Census.** 13 leads over 11 acts lowered as whole-law replacements,
+   68 ops. One of them means it: `2022-06-10-39` ("I følgende lover …",
+   45 ops). The other 12 name provisions.
+   **The rule.** The whole-law production now runs only when the sentence
+   says its scope is laws, and no `§` stands outside the quoted terms. A
+   quoted `§` is content. Every other lead goes to W-104's address reader,
+   with the addresses taken from the sentence itself or from the list
+   nodes that follow it. Those ops carry W-104's tag, so apply demands the
+   term exactly once at the address. A lead the reader cannot place is
+   refused whole with `no_parse_whole_law_substitution_scope_unproven`
+   (blocking). Its `refusal` says why: `law_list_names_provisions`,
+   `address_list_not_found`, `scope_not_stated`,
+   `text_before_address_unread`, `address_unread`,
+   `text_after_terms_unread`.
+   **Measured.** Ops 32,276 → 32,278 (23 removed, 25 added, 10 acts).
+   Seven leads lower at their addresses, six refuse with a receipt
+   (`2018-12-20-113` counts twice, once for each law). Replay of all 800
+   laws: two move, `2011-12-16-60` and straffeloven 2005. No address loses
+   its text. Against the consolidations of the two: 19 sentences are no
+   longer written and Lovdata prints none of them; 19 are kept and Lovdata
+   prints 14.
+   **Two places the act does not settle.** § 3-4 fourth ledd and § 4-4
+   third ledd of `2011-12-16-60` hold the word twice. The act does not say
+   which, so both refuse at apply. Lovdata changed the first occurrence
+   in § 4-4 and neither in § 3-4. That is a manual-compilation frontier,
+   not a gap.
+   **Hazard census.** Destructive writes 4,207 → 4,210, content-removing
+   269 unmoved: one statute-wide op became several addressed ones
+   (bioteknologiloven +3, the pension law +1, straffeloven −1).
+   **Punktum rows.** W-69b's pin gains four sentence-addressed rows (51 →
+   55 in this lane). Each is one entry of the list the act prints. Lovdata
+   prints the new term at three; folketrygdloven § 3-25 is repealed.
+   **Tests.** `tests/test_norway_substitution_scope.py`: 16 synthetic
+   (each scope, each refusal, parse and apply end to end) and two corpus
+   tests (the pension law by address, and a structural check that every
+   whole-law replacement in the corpus opens with "I følgende lover").
+
+121. **W-121 (section titles lost their closing full stop):** DONE
+   (2026-12-22). `_parse_section` and `_parse_future_section` cut the
+   label from the header and then stripped ` .:-` from both ends, so
+   "§ 5. Pålegg mv." became "Pålegg mv". The strip was meant for the
+   separator between label and title. Text was deleted with no finding
+   (§0). `verify` does not compare section headings, so the score never
+   showed it. Found by reading upstream, which fixed the same line in
+   7115702be. One helper, `_no_section_title`, now serves both parsers
+   and strips the front only.
+   **Measured.** Replay of all 800 laws before and after: 601 section
+   headings over 155 laws change. Each change is one restored full stop,
+   nothing else moves, no address is added or lost. Against today's
+   consolidations: 414 headings now equal Lovdata's text and did not
+   before. No heading that was equal stopped being equal. 125 sit in
+   repealed laws with no consolidation, 45 were reworded by a later act
+   that did not land, 5 differ by a footnote digit, 12 sections are gone.
+   **Tests.** `tests/test_norway_section_titles.py`.
+   **Kringkastingsloven witness (full chain), both items.** Unmoved.
+   **Not taken.** `verify` still does not compare section headings. The
+   45 reworded ones show there is something to find. Queued as W-124.
+
+122. **W-122 (word replacements announced over a list that still
+   refuse):** from W-120's census. In unstructured acts 88 leads open "I
+   følgende bestemmelser skal ordet «A» endres til «B»:" or the like. 13
+   lower, 58 refuse as `unstructured_lead_unmatched`, 11 leave no receipt
+   at all. W-120 built the reader for the list below the sentence, but
+   only leads the global production had taken reach it, and that one
+   knows `erstattes` alone. Smallest step: let the leads with `endres
+   til` and `vert … endra til` reach it. Apply's exactly-once rule holds
+   for them as it is. A count in the list ("§ 1 (tre steder)") is a
+   different claim and needs its own rule.
+
+123. **W-123 (replacement sentences that leave no receipt):** from the
+   same census, and a §1.8 defect. Of 327 paragraphs in unstructured acts
+   that read as a word replacement, 36 have neither an op nor a receipt.
+   Three shapes: `henholdsvis` ("erstattes med henholdsvis «A» og «B»",
+   `2013-06-14-45`), nynorsk `erstattast` and `endra til`
+   (`2005-06-17-105`, `2021-05-07-34`), and sentences that open with the
+   term ("Ordet «mønster» erstattes med …", `2003-03-14-15`). A few of
+   the 36 are not instructions: a transition rule quotes its numbers the
+   same way (`2010-02-19-5`), and two paragraphs of `2010-05-07-15` are
+   parts of a lead W-120 refuses. The matcher is a probe
+   (`.tmp/w120/leftover.py`), so the number is an estimate. Fix the
+   silence first, then lower.
+
+124. **W-124 (compare section headings in `verify`):** from W-121. The
+   compare text of a section leaves its heading out, so a wrong or stale
+   heading is invisible in the scan. W-121 met 45 headings that differ
+   from Lovdata's in words, "(Opphevet)" among them. Measure the whole
+   population first. Footnote digits need F-05's treatment, and rows will
+   go up, so this lands as its own row class. Settle one thing before it:
+   a header with a spaced letter keeps its number in the title ("§ 33 E.
+   Rett til fri …" on label `33E`), because the label pattern does not
+   allow the space. 2,185 of 9,109 headers in amending acts do not match
+   their label, and this shape is the bulk of the examples read.
+
 ## 5. Demo / Inspection Tooling
 
 Browser views of any replayable law across its own amendment dates, plus an
@@ -8909,6 +9014,19 @@ feed anything back into replay. The index page's verdict grouping is a
 browsing aid; `no-verify-partition` remains the authoritative classifier.
 
 ## 6. Changelog
+
+- **2026-12-22 (W-120 and W-121, two errors that a comparison with
+  upstream brought out)** W-120: a word replacement that names its
+  provisions is no longer applied to the whole law. 12 of the 13 leads
+  the global production had taken name provisions; they lower at their
+  addresses or are refused with
+  `no_parse_whole_law_substitution_scope_unproven`. Ops 32,276 → 32,278
+  (23 removed, 25 added). Two laws move in the replay of all 800. 19
+  sentences are no longer written, none of them printed by Lovdata.
+  W-121: section titles keep their closing full stop ("mv."). 601
+  headings over 155 laws, 414 of them now equal to Lovdata's. Scan
+  unmoved: 82 candidates, 31/51, rows 1,466. Opened W-122, W-123, W-124.
+  Detail in items 120 and 121.
 
 - **2026-10-05 (W-115, a `skal lyde` lead is withdrawn when the relabel
   of its label did not lower; 271 leads, and rows go up)** One reader

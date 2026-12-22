@@ -543,6 +543,13 @@ _NO_RULE_SPECS: Dict[str, str] = {
         "above it, \"siste ledd\"); that section is refused and the other listed "
         "sections lower, per label as W-69a refuses per address (W-104)."
     ),
+    "no_parse_whole_law_substitution_scope_unproven": (
+        "A Norway unstructured \"«X» erstattes med «Y»\" lead replaces a term "
+        "throughout a law only when it says so (\"I følgende lover skal …\"). A "
+        "lead that names provisions the grammar cannot read, or states no scope, "
+        "is refused whole; the term is never replaced outside the provisions the "
+        "act names (W-120)."
+    ),
     "no_parse_replace_promoted_to_insert_for_same_target_renumber": (
         "A Norway REPLACE targeting the same address as a RENUMBER in the same "
         "group is compiled as an INSERT at the newly-renumbered label; the "

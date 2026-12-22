@@ -875,7 +875,7 @@ _REAL_ARCHIVE = _REPO_ROOT / "data" / "norway.farchive"
 #: here, both adjudicated ``removal_correct`` on their own evidence (see the
 #: verdict table). The THIRD — husbankloven ``no/lov/2009-05-29-30``, the 2017
 #: renumber § 10 -> § 13 — was W-67's stop condition: it destroyed § 13
-#: "Ikraftsetjing o.a", proven present in the consolidation and nowhere in the
+#: "Ikraftsetjing o.a.", proven present in the consolidation and nowhere in the
 #: replay. It is absent from this table because it does not fire any more. W-74
 #: lowers the 2012 act's ``§§ 10, 11 og 12 blir oppheva. Noverande § 13 blir ny
 #: § 10.``, so § 13 is VACATED before the 2017 renumber runs and the destination
@@ -1092,7 +1092,7 @@ _SKATTEBETALINGSLOVEN_8_3_ADDRESS = "part:2/chapter:8/section:8-3/subsection:3"
 
 #: W-74's payoff probe, and the reason W-67 could finally land.
 #:
-#: Husbankloven § 13 "Ikraftsetjing o.a" is the provision W-67's widening
+#: Husbankloven § 13 "Ikraftsetjing o.a." is the provision W-67's widening
 #: destroyed. Its 2017 renumber (§ 10 -> § 13) is textually correct, but the slot
 #: it writes into was occupied because the op that vacates it —
 #: ``no/lovtid/2012-08-24-64``'s "§§ 10, 11 og 12 blir oppheva. Noverande § 13
@@ -1376,7 +1376,7 @@ def test_no_konsesjonsloven_4_reguleringsplan_ledd_survives() -> None:
     reason="requires the local Lovdata archive (data/norway.farchive)",
 )
 def test_no_husbankloven_13_commencement_provision_survives() -> None:
-    """W-74's payoff, pinned at the corpus: husbankloven § 13 "Ikraftsetjing o.a"
+    """W-74's payoff, pinned at the corpus: husbankloven § 13 "Ikraftsetjing o.a."
     survives the replay, at the addresses the consolidation puts it, and NO
     occupied-destination recovery fires on this law at all.
 
@@ -1925,7 +1925,11 @@ _NO_INCOMPLETE_BASE_HAZARD = {
     # straffeloven 2005 [141, 3] -> [137, 3]). Every row moves downward, the
     # removing column is byte-identical and the membership is unchanged.
     # Firings 8 -> 8.
-    "hazard_destructive_writes": 4207,
+    # 4,207 -> 4,210 at W-120, content-removing unmoved: a word replacement that
+    # names its provisions is now one addressed op per provision, not one op on
+    # the whole law. ``no/lov/2003-12-05-100`` 41 -> 44, ``no/lov/2011-12-16-60``
+    # 22 -> 23, ``no/lov/2005-05-20-28`` 137 -> 136 (one lead is refused).
+    "hazard_destructive_writes": 4210,
     # 167 -> 168, and the +1 is NOT a relabel op. ``no/lov/2016-05-27-14`` gains
     # ``no/lovtid/2021-12-22-158:1``, a REPEAL of § 7-6 annet ledd that could not
     # bind before because that law's ledd sequence was one slot out of step; with
@@ -2068,7 +2072,8 @@ _NO_INCOMPLETE_BASE_HAZARD_LAWS_DIGEST = (
     # W-115: MEMBERSHIP UNCHANGED (159 laws, both set differences empty). 23
     # rows move, all downward and only in the destructive column (see the
     # count note above).
-    "9d60ef5c00c52ab8039211ecf425ca1ce2d5522f6c377453533bd191684ee2b9"
+    # W-120: membership unchanged, the three laws named above move their count.
+    "28ae9801eadf7a365f99c6334a87d847c7eda59e97cf2495ee8a351c7353932d"
 )
 
 _REGENERATE = (

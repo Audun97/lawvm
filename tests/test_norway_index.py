@@ -2955,7 +2955,9 @@ def test_corpus_section_intro_widening_pays_down_the_declared_target_gap() -> No
     # 32,432 -> 32,221 at W-115 (-211): 277 ops withdrawn with their leads by
     # the relabel guard, 66 address-path ops released from W-65's substring
     # guard. Nothing is re-addressed.
-    assert sum(entry.n_ops for entry in index.entries) == 32221
+    # 32,221 -> 32,223 at W-120: 23 whole-law replacements leave and 25 at the
+    # provisions their sentence names arrive. Ten acts, each on its own base.
+    assert sum(entry.n_ops for entry in index.entries) == 32223
 
 
 def test_no_amendment_index_staleness_report_detects_archive_change(tmp_path) -> None:

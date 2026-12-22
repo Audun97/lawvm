@@ -21,7 +21,7 @@ import tarfile
 from collections import Counter
 from dataclasses import dataclass, replace as dc_replace
 from pathlib import Path
-from typing import Any, Callable, Generator, List, Mapping, Optional, Sequence, Tuple, cast
+from typing import Any, Callable, Generator, Iterator, List, Mapping, Optional, Sequence, Tuple, cast
 
 from lxml import etree
 
@@ -941,14 +941,27 @@ def _section_label_from_element(section_el: etree._Element) -> str:
     return _normalize_label(label)
 
 
+def _no_section_title(header: str, label: str) -> str:
+    """The title a section header prints behind its own number.
+
+    W-121: only the number and the separator behind it go. The far end of the
+    title is source text: "§ 9-1. Plikt til å utarbeide adskilte regnskaper mv."
+    keeps its full stop. The old rule trimmed both ends, on the base acts, the
+    consolidations and the amending acts alike, so no comparison showed it.
+    Upstream found it first, for the amending acts (7115702be).
+    """
+    if not label:
+        return header
+    return re.sub(rf"^\s*§\s*{re.escape(label)}\s*", "", header).lstrip(" .:-")
+
+
 def _parse_section(section_el: etree._Element) -> Optional[IRNode]:
     label = _section_label_from_element(section_el)
     heading_text = _first_heading_text(section_el)
     children: list[IRNode] = []
     if heading_text:
         title = heading_text
-        if label:
-            title = re.sub(rf"^\s*§\s*{re.escape(label)}\s*", "", title).strip(" .:-")
+        title = _no_section_title(title, label)
         if title:
             children.append(IRNode(kind=IRNodeKind.HEADING, text=title))
 
@@ -990,8 +1003,7 @@ def _parse_future_section(section_el: etree._Element) -> Optional[IRNode]:
         if "futureLegalArticleHeader" not in _classes(child):
             continue
         title = _normalize_space("".join(str(_t) for _t in child.itertext()))
-        if label:
-            title = re.sub(rf"^\s*§\s*{re.escape(label)}\s*", "", title).strip(" .:-")
+        title = _no_section_title(title, label)
         if title:
             children.append(IRNode(kind=IRNodeKind.HEADING, text=title))
 
@@ -7055,6 +7067,50 @@ def _iter_unstructured_no_change_groups(
             if _local_name(node) == "article" and {"legalP", "numberedLegalP"} & _classes(node)
         ]
 
+        # W-120: a quoted "«X» erstattes med «Y»" lead the W-104 reader did not
+        # take. Its scope is read before anything lowers: the provisions it
+        # names (which then lower through W-104's own path below), whole laws
+        # when the sentence says so, or a refusal.
+        text_replace_pairs: list[tuple[str, str]] = []
+        substitution_node_count = 1
+        if addressed_substitution is None:
+            text_replace_pairs = _extract_no_global_text_replace_pairs(lead)
+        if text_replace_pairs:
+            substitution_scope = _no_quoted_substitution_scope(
+                lead,
+                following_texts=[
+                    _repair_no_mojibake(_normalize_space(" ".join(str(_t) for _t in node.itertext())))
+                    for node in _no_following_text_articles(children, idx, _part_index)
+                ],
+                payload_text=_normalize_space(
+                    " ".join(str(_t) for node in payload_nodes for _t in node.itertext())
+                ),
+            )
+            if substitution_scope.refusal:
+                _append_no_unstructured_parse_adjudication(
+                    adjudications_out,
+                    kind=NO_PARSE_WHOLE_LAW_SUBSTITUTION_SCOPE_UNPROVEN,
+                    message=(
+                        "Norway word-substitution lead does not say it covers whole laws, and the "
+                        "provisions it covers could not be read; nothing was lowered rather than "
+                        "replacing the term throughout the law."
+                    ),
+                    source_id=source_id,
+                    lead=lead,
+                    base_id=lead_base_id or "",
+                    detail=dict(
+                        refusal=substitution_scope.refusal,
+                        pairs=[list(pair) for pair in text_replace_pairs],
+                    ),
+                )
+                idx = cursor
+                continue
+            if substitution_scope.addressed is not None:
+                addressed_substitution = substitution_scope.addressed
+                substitution_node_count += substitution_scope.list_node_count
+                if addressed_substitution.cited_base_id is not None:
+                    unread_law_head = None
+
         # W-104: the inline addressed word substitution. Ranked above the
         # global text-replace production so an address tail is never dropped
         # into a ``scope:global`` op, and consuming NO payload: the sentence is
@@ -7082,7 +7138,7 @@ def _iter_unstructured_no_change_groups(
                         stale_base_id=active_base_id or section_base_id,
                         detail=substitution_detail,
                     )
-                    idx += 1
+                    idx += substitution_node_count
                     continue
                 _append_no_unstructured_parse_adjudication(
                     adjudications_out,
@@ -7093,7 +7149,7 @@ def _iter_unstructured_no_change_groups(
                     base_id="",
                     detail=substitution_detail,
                 )
-                idx += 1
+                idx += substitution_node_count
                 continue
             if addressed_substitution.cited_base_id is not None:
                 active_base_id = addressed_substitution.cited_base_id
@@ -7110,7 +7166,7 @@ def _iter_unstructured_no_change_groups(
                     base_id=substitution_base_id,
                     detail=substitution_detail,
                 )
-                idx += 1
+                idx += substitution_node_count
                 continue
             if addressed_substitution.unread:
                 _append_no_unstructured_parse_adjudication(
@@ -7125,7 +7181,7 @@ def _iter_unstructured_no_change_groups(
                     base_id=substitution_base_id,
                     detail=substitution_detail,
                 )
-                idx += 1
+                idx += substitution_node_count
                 continue
             subpaths_by_label = dict(addressed_substitution.subpaths)
             substitution_ops = doc_ops_by_base.setdefault(substitution_base_id, [])
@@ -7179,10 +7235,10 @@ def _iter_unstructured_no_change_groups(
                             )
                         )
                         sequence += 1
-            idx += 1
+            idx += substitution_node_count
             continue
 
-        text_replace_pairs = _extract_no_global_text_replace_pairs(lead)
+        # Whole laws only: W-120 settled the scope above.
         if text_replace_pairs:
             cited_base_ids = _extract_no_law_citation_base_ids(lead)
             for node in payload_nodes:
@@ -11470,6 +11526,155 @@ def _no_addressed_substitution_lead(lead: str) -> Optional[_NOAddressedSubstitut
         subpaths=section_list.subpaths,
         unread=unread,
         cited_base_id=cited_base_id,
+    )
+
+
+# W-120: the scope of a quoted "«X» erstattes med «Y»" lead the W-104 reader does
+# not take. The global production lowered every such lead as one ``str.replace``
+# over the whole law. Of the 13 it took in the corpus, 12 name their provisions:
+#
+#   * "I følgende bestemmelser skal ordet «X» erstattes med «Y»:" with the
+#     address list in the node or nodes behind it (`2014-12-19-73`, where four
+#     provisions of stortingspensjonsloven became thirteen sections, and
+#     "midlertidig uførepensjon" became "midlertidig midlertidig uførepensjon");
+#   * "I lov 18. desember 2009 nr. 131 om … § 38 tredje ledd skal ordet «X»
+#     erstattes med «Y»." — an address between the citation and the verb;
+#   * "§ 63 første ledd erstattes «X» med «Y»." — no leading ``I``;
+#   * three the grammar does not read, which refuse: a range list, a term with
+#     no quotes, and a repeal, a relabel and a substitution in one sentence.
+#
+# Only "I følgende lover skal …" says whole laws (`2022-06-10-39`). The rule is
+# therefore closed: whole-law scope is the one thing that has to be SAID.
+NO_PARSE_WHOLE_LAW_SUBSTITUTION_SCOPE_UNPROVEN = "no_parse_whole_law_substitution_scope_unproven"
+
+
+@dataclass(frozen=True)
+class _NOQuotedSubstitutionScope:
+    """Exactly one of: ``addressed`` is set, ``refusal`` is set, or the scope is whole laws."""
+
+    addressed: Optional[_NOAddressedSubstitutionLead] = None
+    #: Nodes behind the lead that hold its address list and are read with it.
+    list_node_count: int = 0
+    refusal: str = ""
+
+
+def _no_following_text_articles(
+    children: Sequence[etree._Element],
+    idx: int,
+    part_index: Callable[[int], int | None],
+) -> Iterator[etree._Element]:
+    """The ``defaultP``/``legalP`` siblings right behind ``idx``, inside its own part."""
+    for position in range(idx + 1, len(children)):
+        node = children[position]
+        if (
+            part_index(position) != part_index(idx)
+            or _local_name(node) != "article"
+            or not {"defaultP", "legalP"} & _classes(node)
+        ):
+            return
+        yield node
+
+
+def _no_text_outside_quotes(text: str) -> str:
+    """``text`` without its quoted terms: a ``§`` inside «» is content, not an address."""
+    kept: list[str] = []
+    closing = ""
+    for char in text:
+        if closing:
+            if char == closing:
+                closing = ""
+                kept.append(" ")
+        elif char in "«\"":
+            closing = "»" if char == "«" else char
+        else:
+            kept.append(char)
+    return "".join(kept)
+
+
+def _no_substitution_list_nodes(following_texts: Sequence[str]) -> list[str]:
+    """The run of address-list nodes that opens ``following_texts``.
+
+    A node the scanner cannot finish ends the run. It is kept when it is still
+    part of the list ("§ 14-9 overskriften") so the reading refuses whole, and
+    left alone when it is the next instruction ("§ 7-3 skal lyde:").
+    """
+    nodes: list[str] = []
+    for text in following_texts:
+        if not text.startswith("§"):
+            break
+        section_list, unread = read_section_list_text(text)
+        if section_list is not None and not unread:
+            nodes.append(text)
+            continue
+        if "«" not in text and not _no_unstructured_lead_looks_operative(text):
+            nodes.append(text)
+        break
+    return nodes
+
+
+def _no_quoted_substitution_scope(
+    lead: str,
+    *,
+    following_texts: Sequence[str],
+    payload_text: str,
+) -> _NOQuotedSubstitutionScope:
+    """Which text does this quoted substitution cover?"""
+    text = _normalize_space(lead)
+    if _no_text_announces_word_substitution(text):
+        opener = text.lower().split()
+        noun = opener[2 if opener[0] == "i" else 1]
+        list_text = text.split(":", 1)[1].strip()
+        if noun == "lover":
+            if "§" in _no_text_outside_quotes(f"{text} {payload_text}"):
+                return _NOQuotedSubstitutionScope(refusal="law_list_names_provisions")
+            return _NOQuotedSubstitutionScope()
+        list_nodes: list[str] = []
+        if not list_text:
+            list_nodes = _no_substitution_list_nodes(following_texts)
+            list_text = ", ".join(node.rstrip(". ") for node in list_nodes)
+        section_list, unread = read_section_list_text(list_text)
+        if section_list is None:
+            return _NOQuotedSubstitutionScope(refusal="address_list_not_found")
+        shape, cited_base_id = "announced_list", None
+    else:
+        list_nodes = []
+        if text.endswith("."):
+            text = text[:-1].rstrip()
+        head = text[: text.find("«")] if "«" in text else ""
+        prefix, sign, _ = head.partition("§")
+        if not sign:
+            return _NOQuotedSubstitutionScope(refusal="scope_not_stated")
+        cited_base_id = None
+        if prefix.strip().lower() not in {"", "i"}:
+            cited = _extract_no_law_citation_base_ids(prefix)
+            if not prefix.lower().startswith("i lov ") or ":" in prefix or len(cited) != 1:
+                return _NOQuotedSubstitutionScope(refusal="text_before_address_unread")
+            cited_base_id = cited[0]
+        section_list, unread = read_section_list_text(head[len(prefix) :].strip())
+        link, _, noun = unread.partition(" ")
+        if (
+            section_list is None
+            # lawvm-regex: owning_parser this IS the substitution scope reader
+            or _NO_ADDRESSED_SUBSTITUTION_LINK_RE.match(link) is None
+            or not _no_addressed_substitution_noun_ok(noun)
+        ):
+            return _NOQuotedSubstitutionScope(refusal="address_unread")
+        if text[text.rfind("»") + 1 :].strip():
+            return _NOQuotedSubstitutionScope(refusal="text_after_terms_unread")
+        shape, unread = "address_first", ""
+    pairs, pair_shape = _extract_no_substitution_pairs(text)
+    return _NOQuotedSubstitutionScope(
+        addressed=_NOAddressedSubstitutionLead(
+            shape=shape,
+            pairs=pairs,
+            pair_shape=pair_shape,
+            labels=tuple(dict.fromkeys(section_list.labels)),
+            qualified=section_list.qualified,
+            subpaths=section_list.subpaths,
+            unread=unread,
+            cited_base_id=cited_base_id,
+        ),
+        list_node_count=len(list_nodes),
     )
 
 
